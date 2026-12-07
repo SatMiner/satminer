@@ -623,6 +623,7 @@ document.addEventListener('keydown', (event) => {
     }
     return;
   }
+  if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
   if (event.code !== 'Space' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.target instanceof Element && event.target.closest('button,a,input,select,textarea,[contenteditable="true"]')) return;
   if (session.snapshot?.round?.rigs[selected].phase === 'active') { event.preventDefault(); extractPosition(selected); }
