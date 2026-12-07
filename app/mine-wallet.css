@@ -222,6 +222,98 @@
 .wallet-account strong { font-weight: 600; }
 .wallet-account code { margin-top: 3px; color: var(--wallet-muted); font: 11px/1.4 var(--mono); }
 .wallet-account button { flex: none; }
+.wallet-stats { min-width: 0; margin-top: 14px; }
+.wallet-stats-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 2px;
+}
+.wallet-stats-heading h3 {
+  margin: 0;
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 625;
+}
+#wallet-stats-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #bfc7cb;
+  font-size: 12px;
+  font-weight: 545;
+}
+#wallet-stats-refresh:hover:not(:disabled) { border-color: var(--wallet-edge); background: var(--wallet-field); color: var(--cream); }
+#wallet-stats-refresh svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wallet-balances {
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--wallet-edge);
+  border-radius: 11px;
+  background: #1d2225;
+}
+.wallet-balances > div {
+  display: grid;
+  grid-template-columns: minmax(106px, .65fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding-block: 11px;
+}
+.wallet-balances > div + div { border-top: 1px solid var(--wallet-edge); }
+.wallet-balances > div:first-child { padding-block: 14px; }
+.wallet-balances dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c1cace;
+  font-size: 13px;
+  font-weight: 555;
+}
+.wallet-balances > div:first-child dt { color: #f1dbc5; }
+.wallet-balances dt .wallet-token-icon { position: static; flex: 0 0 24px; }
+.wallet-balances dd {
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+}
+.wallet-stat-amount {
+  color: var(--cream);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 555;
+  overflow-wrap: anywhere;
+}
+.wallet-balances > div:first-child .wallet-stat-amount {
+  font-size: clamp(18px, 5vw, 23px);
+  font-weight: 620;
+  letter-spacing: -.025em;
+}
+.wallet-balances .usd-value {
+  display: block;
+  margin: 2px 0 0;
+  color: var(--wallet-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#wallet-stats-status { margin-top: 7px; padding-inline: 2px; }
 .wallet-btc {
   display: inline-grid;
   place-items: center;
@@ -279,6 +371,24 @@
   font-weight: 550;
 }
 .wallet-swap-field > div { display: flex; align-items: center; gap: 12px; }
+.wallet-swap-field > .wallet-pay-heading {
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-bottom: 3px;
+  color: #bfc7cb;
+  font-size: 12px;
+  font-weight: 550;
+}
+.wallet-pay-heading > label { flex: none; }
+.wallet-swap-balance {
+  min-width: 0;
+  color: var(--wallet-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
 .wallet-swap-field input, .wallet-swap-output output {
   flex: 1;
   min-width: 0;
@@ -375,8 +485,10 @@
   transform: skewX(-22deg);
   content: '';
 }
-.wallet-pair[data-asset='USDC'] .wallet-token-icon { background: #2664ad; color: white; }
-.wallet-pair[data-asset='USDC'] .wallet-token-icon::before {
+.wallet-pair[data-asset='USDC'] .wallet-token-icon,
+.wallet-balances .wallet-token-icon[data-asset='USDC'] { background: #2664ad; color: white; }
+.wallet-pair[data-asset='USDC'] .wallet-token-icon::before,
+.wallet-balances .wallet-token-icon[data-asset='USDC']::before {
   width: auto;
   height: auto;
   background: none;
