@@ -1754,20 +1754,49 @@ html:not([data-console-mode=mainnet]) #practice-mode-link {
 }
 .mainnet-status-actions .mainnet-action-practice:hover { background:#ffbb6c }
 
-html[data-console-mode=mainnet] .console-page {
+html[data-console-mode=mainnet]:is([data-mainnet-state=checking],[data-mainnet-state=blocked],[data-mainnet-state=offline]) .console-page {
   grid-template-rows:auto minmax(0,1fr);
 }
-html[data-console-mode=mainnet] :is(
+html[data-console-mode=mainnet]:is([data-mainnet-state=checking],[data-mainnet-state=blocked],[data-mainnet-state=offline]) :is(
   .console-workspace,.control-dock,.header-balance,.funding-actions,.mobile-details,.console-drawer
 ) {
   display:none !important;
 }
-html[data-console-mode=mainnet] #mainnet-unavailable {
+html[data-console-mode=mainnet]:is([data-mainnet-state=checking],[data-mainnet-state=blocked],[data-mainnet-state=offline]) #mainnet-unavailable {
   display:grid !important;
 }
 html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mode-status {
   visibility:hidden;
 }
+html[data-console-mode=mainnet][data-mainnet-state=paused] .console-page {
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+}
+html[data-console-mode=mainnet][data-mainnet-state=paused] .mainnet-unavailable {
+  min-height:auto;
+  padding:10px clamp(12px,3vw,42px);
+  background:#211d18;
+  border-bottom:1px solid #4a3e30;
+}
+html[data-console-mode=mainnet][data-mainnet-state=paused] .mainnet-status-content {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  max-width:none;
+  gap:14px;
+  border:0;
+  padding:0;
+  background:transparent;
+}
+html[data-console-mode=mainnet][data-mainnet-state=paused] .mainnet-status-copy h1 {
+  font-size:15px;
+  letter-spacing:-.015em;
+}
+html[data-console-mode=mainnet][data-mainnet-state=paused] .mainnet-status-copy p {
+  margin-top:3px;
+  font-size:12px;
+}
+html[data-console-mode=mainnet][data-mainnet-state=paused] .mainnet-action-practice { display:none }
+
 @media(max-width:1080px) {
   .console-header { gap:12px; padding-inline:17px }
   .console-header .header-product { display:none }
@@ -1805,9 +1834,11 @@ html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mo
   }
   .console-page .console-header .mobile-details { grid-area:2 / 3; justify-self:end }
   .mainnet-unavailable { align-items:start; padding-block:clamp(30px,8vh,75px) }
+  html[data-console-mode=mainnet][data-mainnet-state=paused] .mainnet-status-content { flex-wrap:wrap; gap:7px 14px }
 }
 @media(max-width:370px) {
   .console-page .console-header .mode-status { padding-inline:4px }
   .console-page .console-header:has(.funding-actions:not([hidden])) .mode-status { display:none }
   .mainnet-status-actions a { width:100% }
+  html[data-console-mode=mainnet][data-mainnet-state=paused] .mainnet-status-actions a { width:auto }
 }

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111416">
+  <meta name="description" content="Withdraw available WBTC or recover an expired SatMiner session with your Solana wallet.">
+  <title>SatMiner: Wallet recovery</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/recover.css">
+  <script type="module" src="/js/recover.mjs"></script>
+</head>
+<body class="recovery-page">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="24" height="30">SatMiner<span>.</span></a>
+      <a class="plain-link" href="/mine">Mining console</a>
+    </div>
+  </header>
+  <main class="recovery-layout container" id="main">
+    <header class="recovery-intro">
+      <h1>Wallet recovery</h1>
+      <p>Withdraw available WBTC or return the original stake from an expired session to your withdrawable balance.</p>
+      <p>Recovery uses the vault on Solana and works when the mining console is offline.</p>
+      <a id="recovery-program" class="recovery-explorer" target="_blank" rel="noopener noreferrer" hidden>View vault program on Solana</a>
+    </header>
+
+    <section class="recovery-panel" aria-label="Recover your WBTC">
+      <p class="recovery-status" id="recovery-status" role="status" aria-live="polite">Checking the Solana vault…</p>
+      <div id="recovery-wallets" hidden>
+        <h2>Connect your wallet</h2>
+        <p class="recovery-muted">Choose the wallet you funded your SatMiner balance with.</p>
+        <div id="recovery-wallet-list" class="recovery-wallet-list" role="group" aria-label="Solana wallets"></div>
+        <p class="recovery-muted" id="recovery-wallet-empty" hidden>Open this page in a Solana wallet browser or enable a wallet extension.</p>
+      </div>
+
+      <div id="recovery-account" hidden>
+        <div class="recovery-owner">
+          <div><span id="recovery-wallet-name"></span><code id="recovery-owner"></code></div>
+          <button type="button" class="button button-outline" id="recovery-disconnect">Switch wallet</button>
+        </div>
+        <dl class="recovery-balances">
+          <div><dt>Available to withdraw</dt><dd id="recovery-available"></dd></div>
+          <div><dt>In your session</dt><dd id="recovery-staked"></dd></div>
+        </dl>
+        <p class="recovery-muted" id="recovery-expiry" hidden></p>
+
+        <form id="recovery-withdraw">
+          <label for="recovery-amount">Amount to withdraw</label>
+          <div class="recovery-field">
+            <input id="recovery-amount" name="amount" type="text" inputmode="decimal" autocomplete="off" maxlength="32" placeholder="0.00" required>
+            <span aria-hidden="true">WBTC</span>
+            <button type="button" class="button button-outline" id="recovery-max" disabled>Max</button>
+          </div>
+          <button type="submit" class="button button-primary recovery-action" id="recovery-withdraw-button" disabled>Review withdrawal</button>
+        </form>
+        <button type="button" class="button button-outline recovery-action" id="recovery-refund-button" hidden>Review expired session refund</button>
+      </div>
+
+      <section id="recovery-review" class="recovery-review" aria-labelledby="recovery-review-title" hidden>
+        <h2 id="recovery-review-title">Review transaction</h2>
+        <dl>
+          <div><dt>Amount</dt><dd id="recovery-review-amount"></dd></div>
+          <div><dt>Destination</dt><dd id="recovery-review-destination"></dd></div>
+          <div><dt>Network fee</dt><dd id="recovery-review-fee"></dd></div>
+          <div id="recovery-review-rent-row" hidden><dt>Token account rent</dt><dd id="recovery-review-rent"></dd></div>
+        </dl>
+        <div class="recovery-review-actions">
+          <button type="button" class="button button-primary" id="recovery-approve">Approve in wallet</button>
+          <button type="button" class="button button-outline" id="recovery-cancel">Back</button>
+        </div>
+      </section>
+      <section class="recovery-receipt" id="recovery-receipt" aria-label="Recovery transaction" hidden>
+        <a class="recovery-explorer" id="recovery-transaction" target="_blank" rel="noopener noreferrer">View transaction on Solana</a>
+        <button type="button" class="button button-outline" id="recovery-restore" hidden>Resend signed transaction</button>
+      </section>
+      <button type="button" class="button button-outline" id="recovery-retry" hidden>Try again</button>
+    </section>
+  </main>
+</body>
+</html>

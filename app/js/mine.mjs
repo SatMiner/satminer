@@ -7,6 +7,8 @@ import { MiningScene } from './mining-scene.mjs';
 import { PracticeActivity } from './practice-activity.mjs';
 import { ServerPractice } from './server-practice.mjs';
 import { refreshUsdValues } from './usd-values.mjs';
+import { getLiveSession, mainnetAvailability } from './live-client.mjs';
+import { consoleMode } from './console-mode.mjs';
 
 const STORAGE_KEY = 'satminer.practice.v2';
 const QUEUE_MS = 2500;
@@ -18,13 +20,19 @@ const drawerPanels = ['miners', 'network', 'receipts', 'treasury', 'verify', 'se
 const phaseNames = { ready: 'Ready', queued: 'Queued', active: 'Active', extractionsealed: 'Sealed', paymentpending: 'Settlement pending', paid: 'Settled', collapsed: 'Collapsed' };
 const drawerTitles = { miners: 'Live miners', receipts: 'Receipts', treasury: 'Treasury', verify: 'Verification', network: 'Bitcoin network', settings: 'Settings' };
 const mode = new URLSearchParams(location.search).get('mode');
+const mainnetSelected = consoleMode === 'mainnet';
 const browserPracticeDefault = document.body.dataset.practiceMode === 'local';
-const localMode = mode === 'local' || (browserPracticeDefault && mode !== 'server');
-const activityEnabled = !browserPracticeDefault && document.body.dataset.practiceActivity !== 'off';
+const localMode = !mainnetSelected && (mode === 'local' || (browserPracticeDefault && mode !== 'server'));
+const activityEnabled = !mainnetSelected && !browserPracticeDefault && document.body.dataset.practiceActivity !== 'off';
+const unfundedSession = { snapshot: null, status: 'unfunded', available: false, canQueue: false };
 const connectingState = { balance: 0n, reserve: 0n, liability: 0n, availableCapacity: 0n, round: null, history: [] };
 const inputName = localMode ? 'local input' : 'server input';
 let selected = 'A';
-let session = localMode ? new PracticeSession() : new ServerPractice(serverStateChanged, serverActionResult);
+let session = mainnetSelected ? unfundedSession : localMode
+  ? new PracticeSession() : new ServerPractice(serverStateChanged, serverActionResult);
+let liveMode = false;
+let liveSession;
+let reportedSettlement;
 let generation = 0;
 let tickTimer = null;
 let queueTimer = null;
@@ -36,12 +44,15 @@ let roundActivityKey = '';
 let milestoneKey = '';
 const settling = new Set();
 const modalInert = new Map();
-const scene = new MiningScene({ canvas: $('mining-canvas'), host: $('scene-host'), fallback: $('scene-fallback') });
+let scene;
 const miningAudio = new MiningAudio();
 const activity = activityEnabled ? new PracticeActivity() : null;
 const soundToggle = $('sound-toggle');
 
 function text(id, value) { if ($(id)) $(id).textContent = value; }
+function startScene() {
+  scene = new MiningScene({ canvas: $('mining-canvas'), host: $('scene-host'), fallback: $('scene-fallback') });
+}
 function usd(id, amount) {
   const node = $(id); if (!node) return;
   node.hidden = amount === null;
@@ -200,8 +211,8 @@ function createPracticeProof(row) {
   fact(summary, 'Committed', `${formatWbtc(row.stake)} WBTC`).append(' ', usdSpan(row.stake));
   fact(summary, 'Returned', `${formatWbtc(row.paid)} WBTC`).append(' ', usdSpan(row.paid));
   fact(summary, 'Multiplier', row.kind === 'void' ? 'Refund' : exactMultiplierText(row.multiplierFp));
-  const evidence = document.createElement('span'); evidence.className = 'evidence-badge'; evidence.dataset.evidence = 'practice'; evidence.textContent = localMode ? 'Local practice receipt' : 'Server practice receipt';
-  const note = document.createElement('p'); note.className = 'proof-note'; note.textContent = localMode ? 'Local practice proof. This is not an on-chain transaction. No real assets moved.' : 'Server receipt for a simulated balance. No real assets moved.';
+  const evidence = document.createElement('span'); evidence.className = 'evidence-badge'; evidence.dataset.evidence = liveMode ? 'bitcoin' : 'practice'; evidence.textContent = liveMode ? 'Live server receipt' : localMode ? 'Local practice receipt' : 'Server practice receipt';
+  const note = document.createElement('p'); note.className = 'proof-note'; note.textContent = liveMode ? 'The server recorded this outcome. Finish the session to settle its balance on Solana.' : localMode ? 'Local practice proof. This is not an on-chain transaction. No real assets moved.' : 'Server receipt for a simulated balance. No real assets moved.';
   const technical = document.createElement('details'); technical.className = 'proof-technical';
   const toggle = document.createElement('summary'); toggle.textContent = 'Technical inputs & verification';
   const limits = document.createElement('p'); limits.className = 'proof-note'; limits.textContent = `Checks cover the recorded final ${inputName} and payout arithmetic.`;
@@ -233,7 +244,7 @@ function createPracticeProof(row) {
       if (row.hash === null) {
         if (row.kind !== 'void' || row.index !== -1) throw new Error(`Missing final ${inputName}.`);
         digestValue.textContent = 'No digest: the queued position was refunded before the round started.';
-        status.textContent = 'Verified that the full practice stake was refunded before the round started.';
+        status.textContent = `Verified that the full ${liveMode ? '' : 'practice '}stake was refunded before the round started.`;
       } else {
         const bytes = hexToBytes32(row.hash), digest = await slotDigest(bytes, row.roundId, BigInt(row.index));
         const collapses = await slotCollapses(bytes, row.roundId, BigInt(row.index));
@@ -242,7 +253,7 @@ function createPracticeProof(row) {
         digestValue.textContent = bytesToHex(digest);
         addFact('Encoded round ID', bytesToHex(u64le(row.roundId))); addFact('Encoded layer index', bytesToHex(u64le(BigInt(row.index))));
         status.textContent = row.kind === 'void'
-          ? 'Verified: the final practice layer survived and the original practice stake was refunded.'
+          ? 'Verified: the final layer survived and the original stake was refunded.'
           : `Verified: final ${inputName}, layer result, multiplier and integer payout agree.`;
       }
       verify.textContent = localMode ? 'Local input verified' : 'Server input verified';
@@ -294,6 +305,11 @@ function render() {
   text('round-countdown', round?.phase === 'queued' ? `${seconds}s` : '');
   $('reset-practice').disabled = !available || Boolean(state.pending);
   $('reset-practice').title = state.pending ? 'Both positions must finish before resetting.' : '';
+  const liveWalletButton = $('live-fund-wallet');
+  liveWalletButton.hidden = !liveMode || Boolean(liveSession);
+  const liveCloseButton = $('live-close-session');
+  liveCloseButton.hidden = !liveMode || !liveSession || Boolean(session.settlement);
+  liveCloseButton.disabled = !session.available || ['queued', 'active', 'settling'].includes(round?.phase);
   text('payout-label', current.phase === 'queued' ? 'Maximum reserved payout' : pending ? 'Sealed entitlement' : closed ? 'Returned to balance' : 'Extraction value');
   const copy = {
     ready: ['Round multiplier', session.canQueue ? 'Choose an amount and cap below.' : 'Commitments reopen after this round.'],
@@ -308,13 +324,14 @@ function render() {
   let status = state.recovery && current.phase === 'ready' ? state.recovery : copy[1];
   if (globalActive && (closed || pending)) status = `${copy[1]} Position ${activeIds[0]} remains active.`;
   const serverMessage = localMode ? '' : ({
-    connecting: 'Connecting to practice server…',
-    offline: 'Practice server unavailable. Reconnecting…',
-    busy: 'Practice server is busy. Retrying when space opens…',
+    unfunded: 'Open your wallet to fund or resume a session.',
+    connecting: liveMode ? 'Connecting to the live session…' : 'Connecting to practice server…',
+    offline: liveMode ? 'Round server unavailable. Reconnecting…' : 'Practice server unavailable. Reconnecting…',
+    busy: liveMode ? 'Round server is busy. Retrying…' : 'Practice server is busy. Retrying when space opens…',
     syncing: 'Checking current round…',
     reconciling: 'Checking whether your last action went through…',
-    expired: 'Practice session expired. Reconnect to continue.',
-    connected: session.pendingAction ? 'Submitting your action…' : '',
+    expired: liveMode ? 'Session unavailable. Reconnect or check your wallet.' : 'Practice session expired. Reconnect to continue.',
+    connected: session.pendingAction ? 'Submitting your action…' : session.settlement ? 'Settling your balance on Solana.' : '',
   }[session.status]);
   const milestone = roundActivity(state);
   const stageStatus = $('scene-status');
@@ -400,9 +417,9 @@ function render() {
     else scenePhase = 'ready';
   }
   const roundMultiplier = globalActive ? Number(round.multiplierFp) / Number(FP) : multiplier;
-  scene.setState({ phase: scenePhase, multiplier: roundMultiplier, depth, paused: disconnected });
+  scene?.setState({ phase: scenePhase, multiplier: roundMultiplier, depth, paused: disconnected });
   miningAudio.setState({ phase: globalActive && !disconnected ? 'active' : 'idle', multiplier: roundMultiplier });
-  if (localMode || session.status === 'connected') activity?.update(round);
+  if (!liveMode && (localMode || session.status === 'connected')) activity?.update(round);
   updateSoundToggle();
   history(state);
   refreshUsdValues();
@@ -410,6 +427,10 @@ function render() {
 
 function serverStateChanged(previous) {
   render();
+  if (liveMode && session.settlement && reportedSettlement !== session.settlement.id) {
+    reportedSettlement = session.settlement.id;
+    window.dispatchEvent(new CustomEvent('satminer:settlement', { detail: session.settlement }));
+  }
   const round = session.snapshot?.round, before = previous?.round;
   if (!round || before?.id !== round.id) return;
   if (ids.some(id => round.rigs[id].phase === 'collapsed' && before.rigs[id].phase !== 'collapsed')) {
@@ -417,7 +438,7 @@ function serverStateChanged(previous) {
     announce('The round collapsed. Check the position receipts for the outcome.');
   } else if (ids.some(id => round.rigs[id].kind === 'capped' && before.rigs[id].kind !== 'capped')) {
     miningAudio.cue('extract');
-    announce('An auto-extraction reached its cap. The practice balance was credited.');
+    announce(`An auto-extraction reached its cap. The ${liveMode ? 'session' : 'practice'} balance was credited.`);
   }
 }
 
@@ -439,7 +460,9 @@ function serverActionResult(command, error) {
     selected = command.id;
     render();
     miningAudio.cue('extract');
-    announce(`Position ${selected} extracted. Practice balance credited.`);
+    announce(`Position ${selected} extracted. ${liveMode ? 'Session' : 'Practice'} balance credited.`);
+  } else if (command.action === 'close') {
+    announce('Session finished. Checking settlement on Solana.');
   } else {
     resetError();
     ids.forEach(id => positionError(id));
@@ -563,10 +586,13 @@ for (const button of document.querySelectorAll('[data-amount][data-position]')) 
 });
 $('reset-practice').addEventListener('click', () => {
   resetError();
-  if (!localMode) { session.send({ action: 'reset' }); return; }
+  if (!localMode) { if (!mainnetSelected) session.send({ action: 'reset' }); return; }
   try { session.reset(); generation++; cancelTimers(); lastReceiptKey = ''; ids.forEach((id) => positionError(id)); batchError(); afterChange(); announce('Practice reset. No real assets were affected.'); }
   catch (cause) { resetError(cause.message); }
 });
+
+$('live-fund-wallet').addEventListener('click', () => window.dispatchEvent(new CustomEvent('satminer:open-wallet')));
+$('live-close-session').addEventListener('click', () => { batchError(); session.send?.({ action: 'close' }); });
 
 function renderDrawerRound(round, activeCount) {
   const queued = round?.phase === 'queued';
@@ -659,7 +685,102 @@ if (localMode) {
     modeLink.href = '/mine';
   }
 } else {
-  $('ledger-retry').addEventListener('click', () => session.reconnect());
-  session.start();
+  $('ledger-retry').addEventListener('click', () => session.reconnect?.());
 }
-render(); if (session.snapshot?.recovery) announce(session.snapshot.recovery);
+if (!mainnetSelected) {
+  startScene();
+  render();
+  if (session.snapshot?.recovery) announce(session.snapshot.recovery);
+  if (!localMode) session.start();
+}
+
+function syncLiveSession() {
+  if (!liveMode) return;
+  const next = getLiveSession();
+  if ((!next && session.status === 'unfunded') || (next && liveSession?.token === next.token && liveSession?.epoch === next.epoch)) return;
+  session.stop?.();
+  liveSession = next;
+  lastReceiptKey = roundActivityKey = milestoneKey = '';
+  reportedSettlement = undefined;
+  session = next ? new ServerPractice(serverStateChanged, serverActionResult, next)
+    : unfundedSession;
+  if (next) session.start();
+  render();
+}
+
+const mainnetCopy = {
+  blocked: ['Mainnet deposits are closed', 'Mainnet mining opens after creator fees fund the 0.01 WBTC reserve and we verify deposits, settlement, and withdrawals.'],
+  offline: ['Mainnet is unavailable', 'SatMiner couldn’t verify the Mainnet connection. Reload to try again or use wallet recovery if you have funds in the vault.'],
+  paused: ['Deposits paused', 'You can check your wallet, withdraw available WBTC, or finish an existing session.'],
+};
+
+function setMainnetState(state) {
+  document.documentElement.dataset.mainnetState = state;
+  const blocked = state === 'blocked' || state === 'offline';
+  const heading = mainnetCopy[state]?.[0];
+  $('mainnet-unavailable').hidden = !heading;
+  $('console-skip').href = blocked ? '#mainnet-unavailable' : '#stake-a';
+  text('console-skip', blocked ? 'Skip to Mainnet status' : 'Skip to position controls');
+  if (heading) {
+    text('mainnet-status-title', heading);
+    text('mainnet-status-detail', mainnetCopy[state][1]);
+  }
+  text('mode-status', ({ blocked: 'Deposits closed', offline: 'Unavailable', paused: 'Deposits paused' })[state] ?? 'WBTC on Solana');
+  $('mode-status').title = 'Mainnet WBTC on Solana';
+}
+
+if (mainnetSelected) {
+  $('mainnet-mode-link').setAttribute('aria-current', 'page');
+  $('practice-mode-link').removeAttribute('aria-current');
+  $('console-skip').href = '#mainnet-unavailable';
+  text('console-skip', 'Skip to Mainnet status');
+  document.title = 'SatMiner: Mainnet console';
+  window.addEventListener('satminer:live-session', syncLiveSession);
+  window.addEventListener('satminer:settlement-complete', () => announce('Session settled. Your WBTC is withdrawable.'));
+  void mainnetAvailability().then((state) => {
+    setMainnetState(state);
+    if (state === 'ready' || state === 'paused') enableMainnetConsole(state);
+  });
+} else {
+  $('practice-mode-link').setAttribute('aria-current', 'page');
+}
+
+function enableMainnetConsole(state) {
+  liveMode = true;
+  document.body.dataset.roundMode = 'live';
+  startScene();
+  text('balance-label', 'Round balance');
+  $('balance-label').parentElement.title = 'WBTC available for rounds';
+  text('receipts-mode', 'Live');
+  $('receipts-mode').dataset.evidence = 'bitcoin';
+  text('receipts-intro', 'The server records completed positions and updates your round balance. Finish the session to settle on Solana.');
+  text('treasury-mode', 'Session');
+  $('treasury-mode').dataset.evidence = 'bitcoin';
+  text('treasury-intro', 'This reserve covers maximum payouts for your session.');
+  $('panel-treasury').querySelector('h3').textContent = 'Session reserve';
+  $('panel-treasury').querySelector('.detail-note').textContent = 'When you commit, the ledger reserves the maximum possible payout. Finish the session to settle on Solana.';
+  const verify = $('panel-verify');
+  verify.querySelector('.evidence-badge').textContent = 'Live WBTC';
+  verify.querySelector('.evidence-badge').dataset.evidence = 'bitcoin';
+  const mechanics = $('mechanics-input');
+  mechanics.previousElementSibling.textContent = 'Checking round outcomes';
+  mechanics.previousElementSibling.previousElementSibling.textContent = 'Open positions lose their stake if the round collapses. Position receipts show each stake and payout.';
+  const verifyHeadings = verify.querySelectorAll('.detail-copy > h4');
+  verifyHeadings[2].textContent = 'Session settlement';
+  verifyHeadings[2].nextElementSibling.textContent = 'The SatMiner operator controls round timing and submits each session’s final balance to Solana. If a session expires before the operator settles it, you can recover the original allocation. Withdrawals require wallet approval.';
+  const settings = $('panel-settings');
+  settings.querySelector('h3').textContent = 'Console settings';
+  $('settings-mode').hidden = $('reset-practice').hidden = settings.querySelector('.detail-note').hidden = true;
+  text('settings-intro', 'Reconnect the same wallet in this tab to resume its live session.');
+  text('practice-fallback-link', 'Open practice');
+  $('practice-fallback-link').href = '/mine?mode=practice';
+  $('practice-disclosure').lastChild.textContent = 'Live WBTC. A collapse loses the stake in open positions.';
+  text('release-status', state === 'paused' ? 'New mainnet deposits are paused.' : 'Live WBTC is available on Solana.');
+  mechanics.textContent = 'Compare the recorded layer input and payout arithmetic using a position receipt.';
+  $('stage-miners').hidden = true;
+  for (const button of document.querySelectorAll('[data-drawer="miners"], [data-panel="miners"]')) button.hidden = true;
+  const miners = drawerPanels.indexOf('miners');
+  if (miners !== -1) drawerPanels.splice(miners, 1);
+  syncLiveSession();
+  render();
+}

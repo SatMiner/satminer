@@ -98,6 +98,38 @@
 }
 .wallet-view-switch button[aria-pressed='true'] { background: #2a3033; color: var(--cream); }
 .wallet-view-switch button:hover { color: var(--cream); }
+.wallet-view-switch button[hidden] { display: none; }
+.wallet-history { min-width: 0; }
+.wallet-history[hidden] { display: none; }
+.wallet-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.wallet-history-heading h3 { margin: 0; color: var(--cream); font-size: 15px; font-weight: 625; }
+.wallet-history-heading button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--wallet-edge);
+  border-radius: 7px;
+  background: var(--wallet-field);
+  color: var(--cream);
+  font: 550 12px var(--sans);
+}
+.wallet-history > p { margin: 8px 0; }
+.wallet-history > .wallet-primary { margin-top: 6px; }
+.wallet-history-list { margin: 9px 0 0; padding: 0; list-style: none; }
+.wallet-history-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 5px 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--wallet-edge);
+  font-size: 13px;
+}
+.wallet-history-list strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.wallet-history-list time, .wallet-history-values > span { display: block; margin-top: 4px; color: var(--wallet-muted); font-size: 11px; }
+.wallet-history-values { text-align: right; font-variant-numeric: tabular-nums; }
+.wallet-history-values > span[data-state='finalized'] { color: #a8cfb4; }
+.wallet-history-values > span[data-state='pending'], .wallet-history-values > span[data-state='queued'] { color: #e9b97e; }
+.wallet-history-values > span[data-state='failed'], .wallet-history-values > span[data-state='expired'] { color: #f0aa9d; }
+.wallet-history-list a { justify-self: start; padding-block: 6px; color: #ffbd78; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .wallet-close {
   display: grid;
   place-items: center;
@@ -339,6 +371,40 @@
   overflow-wrap: anywhere;
 }
 #wallet-stats-status { margin-top: 7px; padding-inline: 2px; }
+.wallet-funds {
+  margin-top: 16px;
+  padding: 15px 14px;
+  border: 1px solid #65513b;
+  border-radius: 11px;
+  background: #26231e;
+}
+.wallet-funds h3 { margin: 0 0 6px; font-size: 14px; font-weight: 640; }
+.wallet-fund-balances { margin: 0; }
+.wallet-fund-balances > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block: 6px;
+}
+.wallet-fund-balances dt { color: #d3c7b8; font-size: 12px; }
+.wallet-fund-balances dd { margin: 0; display: flex; align-items: baseline; gap: 6px; overflow-wrap: anywhere; }
+.wallet-fund-balances dd strong { font-weight: 610; font-variant-numeric: tabular-nums; }
+.wallet-fund-balances dd small { color: #baa88f; font-size: 10px; }
+.wallet-fund-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.wallet-fund-actions button {
+  min-height: 44px;
+  padding: 6px 11px;
+  border: 1px solid #66513a;
+  border-radius: 7px;
+  background: #30281e;
+  color: #f7d5ae;
+  font-size: 12px;
+  font-weight: 620;
+}
+.wallet-fund-actions button:hover:not(:disabled) { background: #443321; }
+#wallet-funds-note { margin-top: 7px; }
 .wallet-footnote { margin-top: 16px; text-align: center; }
 
 .wallet-swap-form { display: grid; gap: 11px; min-width: 0; }
@@ -488,6 +554,7 @@
   background: url('/assets/tokens/sol.webp') center / contain no-repeat;
   pointer-events: none;
 }
+.wallet-token-picker:has(select:disabled)::after { display: none; }
 .wallet-pair[data-asset='USDC'] .wallet-token-picker .wallet-token-icon,
 .wallet-token-icon[data-asset='USDC'] { background-image: url('/assets/tokens/usdc.webp'); }
 .wallet-pair[data-asset='WBTC'] .wallet-token-picker .wallet-token-icon,
@@ -573,6 +640,7 @@
   .wallet-pair-direction svg { left: 13px; }
 }
 @media (max-width: 350px) {
+  .wallet-view-switch button { min-width: 0; padding-inline: 8px; }
   .wallet-option-arrow { display: none; }
   .wallet-swap-field > div { gap: 7px; }
   .wallet-swap-field select { min-width: 101px; }

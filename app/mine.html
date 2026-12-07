@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111416">
-  <meta name="description" content="Open SatMiner’s Practice console or check Solana Mainnet status.">
+  <meta name="description" content="Open SatMiner’s Practice or Solana Mainnet mining console.">
   <title>SatMiner: Mining console</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
   <script src="/js/console-mode-init.js"></script>
@@ -12,7 +12,9 @@
   <link rel="stylesheet" href="/mine-drawer.css">
   <link rel="stylesheet" href="/mine-activity.css">
   <link rel="stylesheet" href="/mine-wallet.css">
-  <script type="module" src="/js/console-entry.mjs"></script>
+  <script type="module" src="/js/mine.mjs"></script>
+  <script type="module" src="/js/bitcoin-network.mjs"></script>
+  <script type="module" src="/js/mine-wallet.mjs"></script>
 </head>
 <body class="console-page">
   <a class="skip-link" id="console-skip" href="#stake-a">Skip to position controls</a>
@@ -24,7 +26,7 @@
       <a id="mainnet-mode-link" href="/mine?mode=mainnet">Mainnet</a>
     </nav>
     <div class="mode-status" id="mode-status" title="Simulated WBTC">Server practice</div>
-    <div class="header-balance" title="Simulated WBTC balance"><span>Practice balance</span><strong><span id="balance">N/A</span><small>WBTC</small><span class="usd-value" id="usd-balance" data-wbtc-units="100000">(USD unavailable)</span></strong></div>
+    <div class="header-balance" title="Simulated WBTC balance"><span id="balance-label">Practice balance</span><strong><span id="balance">N/A</span><small>WBTC</small><span class="usd-value" id="usd-balance" data-wbtc-units="100000">(USD unavailable)</span></strong></div>
     <div class="funding-actions" id="funding-actions" hidden>
       <button type="button" id="wallet-open" class="wallet-open" aria-label="Wallet" aria-haspopup="dialog" aria-controls="wallet-dialog" hidden>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6m14 4h-4a2 2 0 0 0 0 4h4"/></svg>
@@ -36,19 +38,18 @@
     <button type="button" class="mobile-details" data-drawer="receipts" title="Console menu" aria-label="Open console details" aria-controls="console-drawer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="7" cy="5" r="1.6"/><circle cx="13" cy="10" r="1.6"/><circle cx="8" cy="15" r="1.6"/></svg></button>
   </header>
 
-  <main class="mainnet-unavailable" id="mainnet-unavailable" tabindex="-1" aria-labelledby="mainnet-status-title" hidden>
+  <section class="mainnet-unavailable" id="mainnet-unavailable" tabindex="-1" aria-labelledby="mainnet-status-title" hidden>
     <div class="mainnet-status-content">
       <div class="mainnet-status-copy" role="status" aria-atomic="true">
         <h1 id="mainnet-status-title">Checking Mainnet</h1>
-        <p id="mainnet-status-detail">Checking the Mainnet release and service status.</p>
+        <p id="mainnet-status-detail">Checking the Solana vault and live rounds service.</p>
       </div>
       <div class="mainnet-status-actions">
         <a class="mainnet-action-practice" href="/mine?mode=practice">Open Practice</a>
-        <a href="/#release">Launch details</a>
-        <a href="https://explorer.solana.com/address/D3gbRA7o1r6z6HxzCwd6JEJGu3naXNAqCNA5kbjnL7Ai" target="_blank" rel="noopener noreferrer">View vault on Solana</a>
+        <a class="mainnet-action-recovery" href="/recover">Wallet recovery</a>
       </div>
     </div>
-  </main>
+  </section>
 
   <div class="console-workspace">
     <nav class="tool-rail" aria-label="Console details">
@@ -88,6 +89,8 @@
         <div class="main-multiplier" id="multiplier" data-integer-digits="1">1.00<span>×</span></div>
         <p class="scene-status" id="scene-status">Connecting to practice server…</p>
         <button class="ledger-retry" type="button" id="ledger-retry" hidden>Reconnect</button>
+        <button class="ledger-retry" type="button" id="live-fund-wallet" hidden>Open wallet</button>
+        <button class="ledger-retry" type="button" id="live-close-session" hidden>Finish session</button>
         <div class="readout-receipt" id="readout-receipt" hidden>
           <span id="outcome-text"></span>
         </div>
@@ -210,6 +213,7 @@
       <div class="wallet-view-switch" role="group" aria-label="Wallet tools">
         <button type="button" id="wallet-view-wallet" aria-pressed="true">Wallet</button>
         <button type="button" id="wallet-swap-open" aria-pressed="false">Buy WBTC</button>
+        <button type="button" id="wallet-view-history" aria-pressed="false" hidden>Activity</button>
       </div>
       <button type="button" id="wallet-close" class="wallet-close" aria-label="Close wallet" autofocus><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg></button>
     </div>
@@ -247,6 +251,30 @@
       </dl>
       <p id="wallet-stats-status" class="wallet-note" role="status"></p>
     </section>
+    <section id="wallet-funds" class="wallet-funds" aria-labelledby="wallet-funds-title" hidden>
+      <h3 id="wallet-funds-title">SatMiner balance</h3>
+      <dl class="wallet-fund-balances">
+        <div><dt>Withdrawable</dt><dd><strong id="wallet-funds-free">Unavailable</strong><small>WBTC</small></dd></div>
+        <div><dt>Allocated to rounds</dt><dd><strong id="wallet-funds-stake">Unavailable</strong><small>WBTC</small></dd></div>
+      </dl>
+      <div class="wallet-fund-actions">
+        <button type="button" id="wallet-withdraw" disabled>Withdraw</button>
+        <button type="button" id="wallet-allocate" hidden>Enable rounds</button>
+        <button type="button" id="wallet-refund" hidden>Recover expired allocation</button>
+      </div>
+      <p class="wallet-note" id="wallet-funds-note" role="status" hidden></p>
+    </section>
+    <section id="wallet-history" class="wallet-history" aria-labelledby="wallet-history-title" hidden>
+      <div class="wallet-history-heading">
+        <h3 id="wallet-history-title">Transaction activity</h3>
+        <button type="button" id="wallet-history-refresh" hidden>Refresh</button>
+      </div>
+      <p class="wallet-note" id="wallet-history-status" role="status"></p>
+      <button class="wallet-primary" type="button" id="wallet-history-access" hidden>Approve access</button>
+      <ol class="wallet-history-list" id="wallet-history-list"></ol>
+      <p class="wallet-note" id="wallet-history-scope" hidden>Showing the 50 most recent transactions.</p>
+      <p class="wallet-note"><a href="/recover">Recover funds from the vault</a></p>
+    </section>
     <p id="wallet-status" class="wallet-status" role="status" hidden></p>
     <form id="wallet-swap-form" class="wallet-swap-form" novalidate hidden>
       <div class="wallet-swap-context">
@@ -256,14 +284,14 @@
       <div class="wallet-pair" data-asset="SOL">
         <div class="wallet-swap-field">
           <div class="wallet-pay-heading">
-            <label for="wallet-swap-amount">You pay</label>
+            <label id="wallet-swap-pay-label" for="wallet-swap-amount">You pay</label>
             <span id="wallet-pay-balance" class="wallet-swap-balance" hidden></span>
           </div>
           <div>
             <input id="wallet-swap-amount" inputmode="decimal" autocomplete="off" maxlength="22" placeholder="0.00">
             <label class="wallet-token-picker">
               <span class="wallet-token-icon" aria-hidden="true"></span>
-              <select id="wallet-swap-asset" aria-label="Asset to swap">
+              <select id="wallet-swap-asset" aria-label="Funding asset">
                 <option value="SOL">SOL</option><option value="USDC">USDC</option>
               </select>
             </label>
@@ -276,15 +304,17 @@
         </div>
       </div>
       <dl id="wallet-quote-details" class="wallet-quote-details" hidden>
-        <div><dt>Minimum received</dt><dd id="wallet-swap-minimum"></dd></div>
-        <div id="wallet-swap-fees-row" hidden><dt>Network fees and account rent</dt><dd id="wallet-swap-fees"></dd></div>
+        <div><dt id="wallet-swap-minimum-label">Minimum received</dt><dd id="wallet-swap-minimum"></dd></div>
+        <div id="wallet-swap-fees-row" hidden><dt id="wallet-swap-fees-label">Network fees and account rent</dt><dd id="wallet-swap-fees"></dd></div>
+        <div id="wallet-swap-rent-row" hidden><dt>Account funding required upfront</dt><dd id="wallet-swap-rent"></dd></div>
         <div id="wallet-swap-rate-row" hidden><dt>Swap fee rate</dt><dd id="wallet-swap-rate"></dd></div>
+        <div id="wallet-swap-allocation-row" hidden><dt>Allocated to rounds</dt><dd id="wallet-swap-allocation"></dd></div>
       </dl>
       <p id="wallet-swap-status" class="wallet-status" role="status" hidden></p>
       <div class="wallet-swap-footer">
         <button type="submit" id="wallet-swap-submit" class="wallet-primary">Connect wallet</button>
         <a id="wallet-swap-transaction" target="_blank" rel="noopener noreferrer" hidden>View transaction ↗</a>
-        <p class="wallet-note">Routed by Jupiter. WBTC goes to your wallet.</p>
+        <p class="wallet-note" id="wallet-swap-footnote">Routed by Jupiter. WBTC goes to your wallet.</p>
       </div>
     </form>
     <p id="wallet-footnote" class="wallet-footnote">Rounds use simulated WBTC.</p>

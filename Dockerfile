@@ -8,7 +8,8 @@ ENV NODE_ENV=production \
 
 RUN install -d -m 0700 -o node -g node /var/lib/satminer
 
-COPY package.json deployment.json server.mjs ./
+COPY package.json package-lock.json deployment.json server.mjs ./
+RUN npm ci --omit=dev --ignore-scripts
 COPY app/ ./app/
 COPY lib/ ./lib/
 COPY server/ ./server/
@@ -21,7 +22,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=3s \
 ENTRYPOINT ["node", "server.mjs"]
 
 FROM runtime AS test
-COPY scripts/check.mjs ./scripts/
+COPY scripts/check.mjs scripts/mainnet-bootstrap.mjs scripts/mainnet-canary.mjs ./scripts/
 COPY tests/ ./tests/
 RUN npm test && npm run check
 
