@@ -7,7 +7,8 @@ import { MiningScene } from './mining-scene.mjs';
 import { PracticeActivity } from './practice-activity.mjs';
 import { ServerPractice } from './server-practice.mjs';
 import { refreshUsdValues } from './usd-values.mjs';
-import { getLiveSession, liveReady } from './live-client.mjs';
+import { getLiveSession, mainnetAvailability } from './live-client.mjs';
+import { consoleMode } from './console-mode.mjs';
 
 const STORAGE_KEY = 'satminer.practice.v2';
 const QUEUE_MS = 2500;
@@ -19,13 +20,16 @@ const drawerPanels = ['miners', 'network', 'receipts', 'treasury', 'verify', 'se
 const phaseNames = { ready: 'Ready', queued: 'Queued', active: 'Active', extractionsealed: 'Sealed', paymentpending: 'Settlement pending', paid: 'Settled', collapsed: 'Collapsed' };
 const drawerTitles = { miners: 'Live miners', receipts: 'Receipts', treasury: 'Treasury', verify: 'Verification', network: 'Bitcoin network', settings: 'Settings' };
 const mode = new URLSearchParams(location.search).get('mode');
+const mainnetSelected = consoleMode === 'mainnet';
 const browserPracticeDefault = document.body.dataset.practiceMode === 'local';
-const localMode = mode === 'local' || (browserPracticeDefault && mode !== 'server');
-const activityEnabled = !browserPracticeDefault && document.body.dataset.practiceActivity !== 'off';
+const localMode = !mainnetSelected && (mode === 'local' || (browserPracticeDefault && mode !== 'server'));
+const activityEnabled = !mainnetSelected && !browserPracticeDefault && document.body.dataset.practiceActivity !== 'off';
+const unfundedSession = { snapshot: null, status: 'unfunded', available: false, canQueue: false };
 const connectingState = { balance: 0n, reserve: 0n, liability: 0n, availableCapacity: 0n, round: null, history: [] };
 const inputName = localMode ? 'local input' : 'server input';
 let selected = 'A';
-let session = localMode ? new PracticeSession() : new ServerPractice(serverStateChanged, serverActionResult);
+let session = mainnetSelected ? unfundedSession : localMode
+  ? new PracticeSession() : new ServerPractice(serverStateChanged, serverActionResult);
 let liveMode = false;
 let liveSession;
 let reportedSettlement;
@@ -40,12 +44,15 @@ let roundActivityKey = '';
 let milestoneKey = '';
 const settling = new Set();
 const modalInert = new Map();
-const scene = new MiningScene({ canvas: $('mining-canvas'), host: $('scene-host'), fallback: $('scene-fallback') });
+let scene;
 const miningAudio = new MiningAudio();
 const activity = activityEnabled ? new PracticeActivity() : null;
 const soundToggle = $('sound-toggle');
 
 function text(id, value) { if ($(id)) $(id).textContent = value; }
+function startScene() {
+  scene = new MiningScene({ canvas: $('mining-canvas'), host: $('scene-host'), fallback: $('scene-fallback') });
+}
 function usd(id, amount) {
   const node = $(id); if (!node) return;
   node.hidden = amount === null;
@@ -410,7 +417,7 @@ function render() {
     else scenePhase = 'ready';
   }
   const roundMultiplier = globalActive ? Number(round.multiplierFp) / Number(FP) : multiplier;
-  scene.setState({ phase: scenePhase, multiplier: roundMultiplier, depth, paused: disconnected });
+  scene?.setState({ phase: scenePhase, multiplier: roundMultiplier, depth, paused: disconnected });
   miningAudio.setState({ phase: globalActive && !disconnected ? 'active' : 'idle', multiplier: roundMultiplier });
   if (!liveMode && (localMode || session.status === 'connected')) activity?.update(round);
   updateSoundToggle();
@@ -579,13 +586,13 @@ for (const button of document.querySelectorAll('[data-amount][data-position]')) 
 });
 $('reset-practice').addEventListener('click', () => {
   resetError();
-  if (!localMode) { session.send({ action: 'reset' }); return; }
+  if (!localMode) { if (!mainnetSelected) session.send({ action: 'reset' }); return; }
   try { session.reset(); generation++; cancelTimers(); lastReceiptKey = ''; ids.forEach((id) => positionError(id)); batchError(); afterChange(); announce('Practice reset. No real assets were affected.'); }
   catch (cause) { resetError(cause.message); }
 });
 
 $('live-fund-wallet').addEventListener('click', () => window.dispatchEvent(new CustomEvent('satminer:open-wallet')));
-$('live-close-session').addEventListener('click', () => { batchError(); session.send({ action: 'close' }); });
+$('live-close-session').addEventListener('click', () => { batchError(); session.send?.({ action: 'close' }); });
 
 function renderDrawerRound(round, activeCount) {
   const queued = round?.phase === 'queued';
@@ -671,16 +678,21 @@ if (localMode) {
   text('settings-mode', 'Local storage');
   text('settings-intro', 'This browser stores your practice balance and receipts. Resetting starts a fresh local session.');
   $('local-reserve').hidden = false;
-  const modeLink = $('practice-mode-link');
+  const modeLink = $('practice-fallback-link');
   if (browserPracticeDefault) modeLink.hidden = true;
   else {
     modeLink.textContent = 'Open server practice';
     modeLink.href = '/mine';
   }
 } else {
-  $('ledger-retry').addEventListener('click', () => session.reconnect());
+  $('ledger-retry').addEventListener('click', () => session.reconnect?.());
 }
-render(); if (session.snapshot?.recovery) announce(session.snapshot.recovery);
+if (!mainnetSelected) {
+  startScene();
+  render();
+  if (session.snapshot?.recovery) announce(session.snapshot.recovery);
+  if (!localMode) session.start();
+}
 
 function syncLiveSession() {
   if (!liveMode) return;
@@ -691,19 +703,52 @@ function syncLiveSession() {
   lastReceiptKey = roundActivityKey = milestoneKey = '';
   reportedSettlement = undefined;
   session = next ? new ServerPractice(serverStateChanged, serverActionResult, next)
-    : { snapshot: null, status: 'unfunded', available: false, canQueue: false };
+    : unfundedSession;
   if (next) session.start();
   render();
 }
 
-window.addEventListener('satminer:live-session', syncLiveSession);
-window.addEventListener('satminer:settlement-complete', () => announce('Session settled. Your WBTC is withdrawable.'));
-void liveReady().then((ready) => {
-  if (!ready) { if (!localMode) session.start(); return; }
+const mainnetCopy = {
+  blocked: ['Mainnet deposits are closed', 'Mainnet mining opens after creator fees fund the 0.01 WBTC reserve and we verify deposits, settlement, and withdrawals.'],
+  offline: ['Mainnet is unavailable', 'SatMiner couldn’t verify the Mainnet connection. Reload to try again or use wallet recovery if you have funds in the vault.'],
+  paused: ['Deposits paused', 'You can check your wallet, withdraw available WBTC, or finish an existing session.'],
+};
+
+function setMainnetState(state) {
+  document.documentElement.dataset.mainnetState = state;
+  const blocked = state === 'blocked' || state === 'offline';
+  const heading = mainnetCopy[state]?.[0];
+  $('mainnet-unavailable').hidden = !heading;
+  $('console-skip').href = blocked ? '#mainnet-unavailable' : '#stake-a';
+  text('console-skip', blocked ? 'Skip to Mainnet status' : 'Skip to position controls');
+  if (heading) {
+    text('mainnet-status-title', heading);
+    text('mainnet-status-detail', mainnetCopy[state][1]);
+  }
+  text('mode-status', ({ blocked: 'Deposits closed', offline: 'Unavailable', paused: 'Deposits paused' })[state] ?? 'WBTC on Solana');
+  $('mode-status').title = 'Mainnet WBTC on Solana';
+}
+
+if (mainnetSelected) {
+  $('mainnet-mode-link').setAttribute('aria-current', 'page');
+  $('practice-mode-link').removeAttribute('aria-current');
+  $('console-skip').href = '#mainnet-unavailable';
+  text('console-skip', 'Skip to Mainnet status');
+  document.title = 'SatMiner: Mainnet console';
+  window.addEventListener('satminer:live-session', syncLiveSession);
+  window.addEventListener('satminer:settlement-complete', () => announce('Session settled. Your WBTC is withdrawable.'));
+  void mainnetAvailability().then((state) => {
+    setMainnetState(state);
+    if (state === 'ready' || state === 'paused') enableMainnetConsole(state);
+  });
+} else {
+  $('practice-mode-link').setAttribute('aria-current', 'page');
+}
+
+function enableMainnetConsole(state) {
   liveMode = true;
   document.body.dataset.roundMode = 'live';
-  text('mode-status', 'Live WBTC');
-  $('mode-status').title = 'Live WBTC on Solana';
+  startScene();
   text('balance-label', 'Round balance');
   $('balance-label').parentElement.title = 'WBTC available for rounds';
   text('receipts-mode', 'Live');
@@ -727,14 +772,15 @@ void liveReady().then((ready) => {
   settings.querySelector('h3').textContent = 'Console settings';
   $('settings-mode').hidden = $('reset-practice').hidden = settings.querySelector('.detail-note').hidden = true;
   text('settings-intro', 'Reconnect the same wallet in this tab to resume its live session.');
-  text('practice-mode-link', 'Open server practice');
-  $('practice-mode-link').href = '/mine?mode=server';
+  text('practice-fallback-link', 'Open practice');
+  $('practice-fallback-link').href = '/mine?mode=practice';
   $('practice-disclosure').lastChild.textContent = 'Live WBTC. A collapse loses the stake in open positions.';
-  text('release-status', 'Live WBTC is available on Solana.');
+  text('release-status', state === 'paused' ? 'New mainnet deposits are paused.' : 'Live WBTC is available on Solana.');
   mechanics.textContent = 'Compare the recorded layer input and payout arithmetic using a position receipt.';
   $('stage-miners').hidden = true;
   for (const button of document.querySelectorAll('[data-drawer="miners"], [data-panel="miners"]')) button.hidden = true;
   const miners = drawerPanels.indexOf('miners');
   if (miners !== -1) drawerPanels.splice(miners, 1);
   syncLiveSession();
-});
+  render();
+}

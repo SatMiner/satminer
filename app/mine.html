@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111416">
-  <meta name="description" content="SatMiner extraction console. Explore WBTC-denominated virtual mining with simulated WBTC.">
+  <meta name="description" content="Open SatMiner’s Practice or Solana Mainnet mining console.">
   <title>SatMiner: Mining console</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <script src="/js/console-mode-init.js"></script>
   <link rel="stylesheet" href="/mine.css">
   <link rel="stylesheet" href="/mine-drawer.css">
   <link rel="stylesheet" href="/mine-activity.css">
@@ -16,10 +17,14 @@
   <script type="module" src="/js/mine-wallet.mjs"></script>
 </head>
 <body class="console-page">
-  <a class="skip-link" href="#stake-a">Skip to position controls</a>
+  <a class="skip-link" id="console-skip" href="#stake-a">Skip to position controls</a>
   <header class="console-header">
     <a class="brand" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="28" height="34"><span>SatMiner<span class="brand-period">.</span></span></a>
     <span class="header-product">Mining console</span>
+    <nav class="console-mode-selector" aria-label="Console mode">
+      <a id="practice-mode-link" href="/mine?mode=practice">Practice</a>
+      <a id="mainnet-mode-link" href="/mine?mode=mainnet">Mainnet</a>
+    </nav>
     <div class="mode-status" id="mode-status" title="Simulated WBTC">Server practice</div>
     <div class="header-balance" title="Simulated WBTC balance"><span id="balance-label">Practice balance</span><strong><span id="balance">N/A</span><small>WBTC</small><span class="usd-value" id="usd-balance" data-wbtc-units="100000">(USD unavailable)</span></strong></div>
     <div class="funding-actions" id="funding-actions" hidden>
@@ -32,6 +37,19 @@
     <a class="overview-link" href="/" title="Back to overview" aria-label="Back to SatMiner overview"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10"/></svg><span>Overview</span></a>
     <button type="button" class="mobile-details" data-drawer="receipts" title="Console menu" aria-label="Open console details" aria-controls="console-drawer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="7" cy="5" r="1.6"/><circle cx="13" cy="10" r="1.6"/><circle cx="8" cy="15" r="1.6"/></svg></button>
   </header>
+
+  <section class="mainnet-unavailable" id="mainnet-unavailable" tabindex="-1" aria-labelledby="mainnet-status-title" hidden>
+    <div class="mainnet-status-content">
+      <div class="mainnet-status-copy" role="status" aria-atomic="true">
+        <h1 id="mainnet-status-title">Checking Mainnet</h1>
+        <p id="mainnet-status-detail">Checking the Solana vault and live rounds service.</p>
+      </div>
+      <div class="mainnet-status-actions">
+        <a class="mainnet-action-practice" href="/mine?mode=practice">Open Practice</a>
+        <a class="mainnet-action-recovery" href="/recover">Wallet recovery</a>
+      </div>
+    </div>
+  </section>
 
   <div class="console-workspace">
     <nav class="tool-rail" aria-label="Console details">
@@ -186,7 +204,7 @@
         <div class="network-update-line"><a id="bitcoin-source" href="https://mempool.space" target="_blank" rel="noopener noreferrer">Source: mempool.space</a><span id="bitcoin-observed-age">Not observed yet</span><span>Last updated</span><time id="bitcoin-updated">N/A</time></div>
         <p class="network-disclaimer">Read-only public network data. No wallet connection, signing or Bitcoin mining is performed here.</p>
       </section>
-      <section data-panel-content="settings" id="panel-settings" class="drawer-section" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden><div class="drawer-section-heading"><h3>Practice settings</h3><span class="evidence-badge" data-evidence="practice" id="settings-mode">Server practice</span></div><p class="drawer-intro" id="settings-intro">This browser reconnects to the same server practice session. Resetting starts a fresh simulated balance and clears your session receipts.</p><button type="button" class="reset-button" id="reset-practice" disabled>Reset practice<span aria-hidden="true">↻</span></button><p class="position-error" id="reset-error" role="alert" hidden></p><p class="detail-note">Initial balance: 0.001 practice WBTC <span class="usd-value" id="usd-initial-balance" data-wbtc-units="100000">(USD unavailable)</span>.<span id="local-reserve" hidden><br>Initial reserve: 0.05 practice WBTC <span class="usd-value" id="usd-initial-reserve" data-wbtc-units="5000000">(USD unavailable)</span>.</span></p><div class="detail-copy"><a id="practice-mode-link" href="/mine?mode=local">Open local practice</a><h4>Keyboard controls</h4><p><kbd>Space</kbd> extracts your selected active position. You can also use the always-visible Extract button. Input fields keep normal keyboard behavior.</p><h4>Reduced motion</h4><p>The console follows your device's reduced-motion preference.</p></div></section>
+      <section data-panel-content="settings" id="panel-settings" class="drawer-section" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden><div class="drawer-section-heading"><h3>Practice settings</h3><span class="evidence-badge" data-evidence="practice" id="settings-mode">Server practice</span></div><p class="drawer-intro" id="settings-intro">This browser reconnects to the same server practice session. Resetting starts a fresh simulated balance and clears your session receipts.</p><button type="button" class="reset-button" id="reset-practice" disabled>Reset practice<span aria-hidden="true">↻</span></button><p class="position-error" id="reset-error" role="alert" hidden></p><p class="detail-note">Initial balance: 0.001 practice WBTC <span class="usd-value" id="usd-initial-balance" data-wbtc-units="100000">(USD unavailable)</span>.<span id="local-reserve" hidden><br>Initial reserve: 0.05 practice WBTC <span class="usd-value" id="usd-initial-reserve" data-wbtc-units="5000000">(USD unavailable)</span>.</span></p><div class="detail-copy"><a id="practice-fallback-link" href="/mine?mode=local">Open local practice</a><h4>Keyboard controls</h4><p><kbd>Space</kbd> extracts your selected active position. You can also use the always-visible Extract button. Input fields keep normal keyboard behavior.</p><h4>Reduced motion</h4><p>The console follows your device's reduced-motion preference.</p></div></section>
     </div>
   </aside>
   <dialog id="wallet-dialog" class="wallet-dialog" aria-labelledby="wallet-title">

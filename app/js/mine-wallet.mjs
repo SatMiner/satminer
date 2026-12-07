@@ -4,15 +4,19 @@ import { SWAP_ASSETS, executeSwap, formatSwapUnits, parseSwapAmount, requestSwap
 import { refreshWalletBalances, renderSwapBalance, setBalanceAddress } from './wallet-balances.mjs';
 import { createSessionCapability, depositsOpen, getLiveSession, keepSession, keepTransfer, liveReady, liveStatus, liveUnits, prepareTransfer, readTransfer, rememberedSession, rememberedTransfer, setLiveSession, submitTransfer } from './live-client.mjs';
 import { createWalletHistory } from './wallet-history.mjs';
+import { consoleMode } from './console-mode.mjs';
 
 const MAINNET = 'solana:mainnet';
 const EXCLUDED_ACCOUNT_DIGEST = 'bec25d2f90a17d738d4a684493e16e1fded81c07830226e8432176601ee45f85';
-const appUrl = 'https://satminer.io/mine';
+const mainnetMode = consoleMode === 'mainnet';
+const appUrl = `https://satminer.io/mine?mode=${consoleMode}`;
 const element = (id) => document.getElementById(id);
 const trigger = element('wallet-open');
 const depositTrigger = element('wallet-swap-launch');
 const toolbarLabel = element('wallet-toolbar-label');
 const depositStatus = element('deposit-launch-status');
+const depositStatusAction = element('deposit-continue-practice');
+const depositDetails = depositStatus.querySelector('a');
 const viewSwitch = element('wallet-view-wallet').parentElement;
 const walletSwitch = element('wallet-view-wallet');
 const swapSwitch = element('wallet-swap-open');
@@ -50,6 +54,7 @@ let swapStage = 'entry';
 let dialogOpen = 0;
 let dialogTrigger = trigger;
 let live = false;
+let checkingMainnet = mainnetMode;
 let transferKind = 'deposit';
 let accountFunds;
 let fundsReading;
@@ -59,6 +64,7 @@ let transferTimer;
 let waitingSettlement;
 const transferLabels = { deposit: 'Deposit', withdraw: 'Withdraw', allocate: 'Enable rounds', refund: 'Recover WBTC' };
 const assetDecimals = () => SWAP_ASSETS[assetInput.value]?.decimals ?? 8;
+const canUseTransferForm = () => !mainnetMode || live;
 
 function clearLiveAccount() {
   accountFunds = undefined;
@@ -223,6 +229,24 @@ async function connect(provider) {
 
 const shortAddress = (address) => address.slice(0, 6) + '…' + address.slice(-5);
 
+function renderDepositStatus() {
+  const [heading, description, action] = !mainnetMode ? [
+    'Deposits on Mainnet', 'Practice uses simulated WBTC. Switch to Mainnet to check live deposit availability.', 'Open Mainnet',
+  ] : checkingMainnet ? [
+    'Checking deposit availability', 'Waiting for SatMiner’s Mainnet release check.', 'Back to console',
+  ] : live ? [
+    'Deposits are paused', 'Wallet access and withdrawals are available.', 'Open Wallet',
+  ] : [
+    'Mainnet deposits unavailable', 'SatMiner needs a verified Mainnet release before it can accept deposits.', 'Open Practice',
+  ];
+  element('deposit-launch-title').textContent = heading;
+  depositStatus.querySelector('p').textContent = description;
+  depositStatusAction.textContent = action;
+  const showRecovery = mainnetMode && !checkingMainnet && !live;
+  depositDetails.href = showRecovery ? '/recover' : '/#release';
+  depositDetails.textContent = showRecovery ? 'Recover funds' : 'Launch details';
+}
+
 function renderView() {
   const swapping = view === 'swap';
   const opening = view === 'deposit';
@@ -230,6 +254,7 @@ function renderView() {
   title.textContent = opening ? 'Deposit status' : swapping ? (live ? transferLabels[transferKind] : 'Buy WBTC') : viewingHistory ? 'Transaction activity' : account ? 'Your wallet' : 'Connect wallet';
   viewSwitch.hidden = opening;
   depositStatus.hidden = !opening;
+  if (opening) renderDepositStatus();
   walletSwitch.setAttribute('aria-pressed', String(view === 'wallet'));
   swapSwitch.setAttribute('aria-pressed', String(swapping));
   historySwitch.setAttribute('aria-pressed', String(viewingHistory));
@@ -268,6 +293,7 @@ function renderView() {
     done: 'Done',
     unknown: 'Done',
   }[swapStage];
+  if (!live) swapSwitch.hidden = mainnetMode;
   if (live) {
     if (!account && swapStage === 'entry') submit.disabled = pending;
     const locked = Boolean(transfer) || ['signing', 'submitting'].includes(swapStage);
@@ -308,6 +334,7 @@ function clearQuote(message) {
 }
 
 function openSwap() {
+  if (!canUseTransferForm()) return;
   if (live) {
     if (transfer || swapStage === 'signing' || swapStage === 'submitting') { view = 'swap'; renderView(); return; }
     if (!depositsOpen()) return;
@@ -326,7 +353,7 @@ function showWallet() {
 }
 
 function scheduleQuote(delay = 350) {
-  if (!dialog.open || view !== 'swap' || !account || swapStage !== 'entry' || quoting || transfer || !amountInput.value.trim()) return;
+  if (!canUseTransferForm() || !dialog.open || view !== 'swap' || !account || swapStage !== 'entry' || quoting || transfer || !amountInput.value.trim()) return;
   try {
     parseSwapAmount(amountInput.value, assetDecimals());
   } catch {
@@ -342,10 +369,10 @@ function scheduleQuote(delay = 350) {
 }
 
 async function reviewSwap() {
-  if (!dialog.open || view !== 'swap' || !account || swapStage !== 'entry') return;
+  if (!canUseTransferForm() || !dialog.open || view !== 'swap' || !account || swapStage !== 'entry') return;
   const signer = wallet?.features['solana:signTransaction'];
   if (typeof signer?.signTransaction !== 'function' || !account.features?.includes('solana:signTransaction')) {
-    showSwapStatus('This wallet can connect. Choose a wallet that supports Solana swap approval to continue.');
+    showSwapStatus('Choose a wallet that supports Solana transaction approval.');
     renderView();
     return;
   }
@@ -477,6 +504,7 @@ function configureTransfer(kind) {
 }
 
 function showTransfer(kind = transferKind) {
+  if (!live) return;
   if (!transfer && !['signing', 'submitting'].includes(swapStage) && (view !== 'swap' || transferKind !== kind)) configureTransfer(kind);
   view = 'swap';
   if (transfer) setTransferPending(transfer);
@@ -592,6 +620,7 @@ async function approveTransfer() {
 }
 
 async function approveSwap() {
+  if (mainnetMode) return;
   const reviewed = quote;
   const signer = account;
   const signerVersion = version;
@@ -668,7 +697,7 @@ amountInput.addEventListener('keydown', (event) => {
 assetInput.addEventListener('change', updateSwapInput);
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (submit.disabled) return;
+  if (!canUseTransferForm() || view !== 'swap' || submit.disabled) return;
   if (swapStage === 'done' || swapStage === 'unknown') { dialog.close(); return; }
   if (swapStage === 'review') { void (live ? approveTransfer() : approveSwap()); return; }
   if (!account) {
@@ -705,14 +734,7 @@ depositTrigger.hidden = false;
 element('funding-actions').hidden = false;
 function openDialog(initialView, source) {
   if (dialog.open) return;
-  if (initialView === 'deposit') {
-    if (live && (depositsOpen() || transfer)) initialView = 'swap';
-    else if (live) {
-      element('deposit-launch-title').textContent = 'Deposits are paused';
-      depositStatus.querySelector('p').textContent = 'New deposits are paused. Open Wallet to view your balance or withdraw available WBTC.';
-      element('deposit-continue-practice').textContent = 'Back to console';
-    }
-  }
+  if (initialView === 'deposit' && live && (depositsOpen() || transfer)) initialView = 'swap';
   dialogOpen++;
   dialogTrigger = source;
   if (live && initialView === 'swap' && !transfer && !['signing', 'submitting'].includes(swapStage)) configureTransfer('deposit');
@@ -726,7 +748,12 @@ function openDialog(initialView, source) {
 }
 trigger.addEventListener('click', () => openDialog('wallet', trigger));
 depositTrigger.addEventListener('click', () => openDialog('deposit', depositTrigger));
-element('deposit-continue-practice').addEventListener('click', () => dialog.close());
+depositStatusAction.addEventListener('click', () => {
+  if (!mainnetMode) location.assign('/mine?mode=mainnet');
+  else if (checkingMainnet) dialog.close();
+  else if (live) { showWallet(); walletSwitch.focus(); }
+  else location.assign('/mine?mode=practice');
+});
 closeButton.addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => {
   if (event.target !== dialog) return;
@@ -766,8 +793,14 @@ setInterval(() => {
   }
 }, 15_000);
 
-void liveReady().then((ready) => {
-  if (!ready) return;
+renderView();
+if (mainnetMode) void liveReady().then((ready) => {
+  checkingMainnet = false;
+  if (!ready) {
+    element('wallet-footnote').textContent = 'Mainnet funding is unavailable.';
+    renderView();
+    return;
+  }
   live = true;
   const option = document.createElement('option');
   option.value = option.textContent = 'WBTC';
@@ -779,7 +812,8 @@ void liveReady().then((ready) => {
     if (transfer) void reconcileTransfer();
     else void refreshFunds();
   }
-  renderView();
+  if (dialog.open && view === 'deposit' && (depositsOpen() || transfer)) showTransfer();
+  else renderView();
   scheduleQuote();
 });
 element('wallet-disconnect').addEventListener('click', async () => {

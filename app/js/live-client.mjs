@@ -1,6 +1,6 @@
 import { assertU64 } from '/lib/amounts.mjs';
-import { assertPublicKey, MAINNET_GENESIS_HASH, SPL_TOKEN_PROGRAM_ID, WBTC_MINT } from '/lib/wbtc.mjs';
 import { parseWalletTransaction } from './wbtc-swap.mjs';
+import { consoleMode, mainnetState } from './console-mode.mjs';
 
 const network = 'mainnet-beta';
 const hexToken = /^[a-f0-9]{64}$/;
@@ -11,10 +11,10 @@ const transferKinds = new Set(['deposit', 'withdraw', 'allocate', 'refund', 'set
 const storagePrefix = 'satminer.live.v1';
 let check;
 let currentSession;
-let acceptingDeposits = false;
+let availability = 'checking';
 const currentStorage = new Map();
 
-export function depositsOpen() { return acceptingDeposits; }
+export function depositsOpen() { return availability === 'ready'; }
 
 export function setLiveSession(session) {
   currentSession = session;
@@ -43,25 +43,20 @@ async function json(path, options = {}) {
   return data;
 }
 
-export function liveReady() {
-  const mode = new URLSearchParams(location.search).get('mode');
-  if (mode === 'server' || mode === 'local' || document.body.dataset.practiceMode === 'local') return Promise.resolve(false);
-  check ??= Promise.all([json('/health', { signal: AbortSignal.timeout(2500) }), json('/api/release', { signal: AbortSignal.timeout(2500) })])
-    .then(([health, release]) => {
-      const verified = health.liveEnabled === true && release.status === 'live'
-        && release.network === network && release.asset?.mint === WBTC_MINT
-        && release.asset?.tokenProgram === SPL_TOKEN_PROGRAM_ID && release.asset?.decimals === 8
-        && release.verification?.verified === true && release.verification.genesisHash === MAINNET_GENESIS_HASH
-        && release.features?.betting === true && release.features.settlement === true && release.features.conversion === true
-        && Boolean(assertPublicKey(release.programs?.vault));
-      acceptingDeposits = verified && health.acceptingDeposits === true;
-      return verified;
-    })
-    .catch(() => false);
+export function mainnetAvailability() {
+  if (consoleMode !== 'mainnet') return Promise.resolve('practice');
+  check ??= Promise.allSettled([json('/health', { signal: AbortSignal.timeout(2500) }), json('/api/release', { signal: AbortSignal.timeout(2500) })])
+    .then(([health, release]) => (availability = mainnetState(health.value, release.value)));
   return check;
 }
 
+export async function liveReady() {
+  const state = await mainnetAvailability();
+  return state === 'ready' || state === 'paused';
+}
+
 export function liveRequest(path, { body, token, signal } = {}) {
+  if (!['ready', 'paused'].includes(availability)) return Promise.reject(new Error('The Mainnet console is unavailable.'));
   return json(`/api/live/${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: {
