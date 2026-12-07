@@ -3,3 +3,5 @@
 /.vercel-static/
 .vercel
 .env*
+/scripts/devnet/node_modules/
+/programs/devnet-vault/target/
