@@ -86,7 +86,15 @@ export function createAppServer({
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 4173);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid PORT');
+  const host = process.env.HOST || '127.0.0.1';
+  if (host !== '127.0.0.1' && host !== '0.0.0.0') throw new Error('Invalid HOST');
   const miningStore = createMiningStore(resolve(process.env.SATMINER_LEDGER_FILE || resolve(root, '.practice-ledger', 'ledger.json')));
   const server = createAppServer({ miningLedger: createMiningLedger(miningStore) });
-  server.listen(port, '127.0.0.1', () => console.log(`SatMiner preview: http://127.0.0.1:${server.address().port}`));
+  server.listen(port, host, () => console.log(`SatMiner preview: http://${host}:${server.address().port}`));
+  const stop = () => {
+    server.close();
+    server.closeIdleConnections();
+  };
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
 }

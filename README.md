@@ -32,4 +32,16 @@ Run `node server/practice-origin.mjs` on the durable host behind HTTPS with `SAT
 
 The Bitcoin cube and grid display the selected block hash from [mempool.space](https://mempool.space/docs/api/rest). The transaction sample and WBTC price feed have separate read-only APIs. Neither can affect commitments, extractions or practice outcomes.
 
+## Container package
+
+The [SatMiner container](https://github.com/SatMiner/satminer/pkgs/container/satminer) runs the web UI and practice ledger as one process. This command publishes the HTTP port only to your machine and uses a named volume for ledger state.
+
+```sh
+docker run --rm -p 127.0.0.1:4173:4173 \
+  -v satminer-practice:/var/lib/satminer \
+  ghcr.io/satminer/satminer:0.1.0
+```
+
+Open http://localhost:4173/mine. Use one running container per ledger volume. The container needs no wallet or provider key.
+
 The bundled Geist fonts and Three.js retain their original notices in `app/fonts` and `app/vendor`.
