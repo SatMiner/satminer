@@ -8,6 +8,8 @@ import { serveMiningLedger } from './server/mining-route.mjs';
 import { createMiningStore } from './server/mining-store.mjs';
 import { createPracticeActivity, servePracticeActivity } from './server/practice-activity.mjs';
 import { createWbtcPriceReader } from './server/wbtc-price.mjs';
+import { serveWalletStats } from './server/wallet-route.mjs';
+import { createWalletStatsReader } from './server/wallet-stats.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.woff2':'font/woff2' };
@@ -17,6 +19,7 @@ export function createAppServer({
   bitcoinReader = createBitcoinReader(),
   bitcoinTransactionReader = createBitcoinTransactionReader(),
   priceReader = createWbtcPriceReader(),
+  walletStatsReader = createWalletStatsReader(),
   practiceActivity = createPracticeActivity(),
   miningLedger = createMiningLedger(),
 } = {}) {
@@ -27,6 +30,7 @@ export function createAppServer({
     res.setHeader('Cache-Control', 'no-store');
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (url.pathname === '/api/wallet/stats') { await serveWalletStats(req, res, walletStatsReader); return; }
       if (url.pathname === '/api/practice/activity') { await servePracticeActivity(req, res, practiceActivity); return; }
       if (ledgerPaths.has(url.pathname)) { await serveMiningLedger(req, res, url.pathname, miningLedger); return; }
       if (!['GET','HEAD'].includes(req.method)) { res.writeHead(405, {Allow:'GET, HEAD'}); res.end('Method not allowed'); return; }

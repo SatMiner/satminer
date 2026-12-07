@@ -207,6 +207,18 @@
       <div class="wallet-account-details"><strong id="wallet-name"></strong><code id="wallet-address"></code></div>
       <button type="button" id="wallet-disconnect">Disconnect</button>
     </section>
+    <section id="wallet-stats" class="wallet-stats" aria-labelledby="wallet-stats-title" hidden>
+      <div class="wallet-stats-heading">
+        <h3 id="wallet-stats-title">Wallet balances</h3>
+        <button type="button" id="wallet-stats-refresh" aria-label="Refresh wallet balances" title="Refresh balances"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.6 7A6.2 6.2 0 1 0 16 12m0-8v4h-4"/></svg></button>
+      </div>
+      <dl class="wallet-balances">
+        <div><dt><span class="wallet-btc" aria-hidden="true">₿</span>Portal WBTC</dt><dd><strong id="wallet-stat-wbtc" class="wallet-stat-amount">—</strong><span id="wallet-stat-wbtc-usd" class="usd-value" hidden></span></dd></div>
+        <div><dt><span class="wallet-token-icon" data-asset="SOL" aria-hidden="true"></span>SOL</dt><dd><strong id="wallet-stat-sol" class="wallet-stat-amount">—</strong></dd></div>
+        <div><dt><span class="wallet-token-icon" data-asset="USDC" aria-hidden="true"></span>USDC</dt><dd><strong id="wallet-stat-usdc" class="wallet-stat-amount">—</strong></dd></div>
+      </dl>
+      <p id="wallet-stats-status" class="wallet-note" role="status"></p>
+    </section>
     <p id="wallet-status" class="wallet-status" role="status" hidden></p>
     <form id="wallet-swap-form" class="wallet-swap-form" novalidate hidden>
       <div class="wallet-swap-context">
@@ -215,7 +227,10 @@
       </div>
       <div class="wallet-pair" data-asset="SOL">
         <div class="wallet-swap-field">
-          <label for="wallet-swap-amount">You pay</label>
+          <div class="wallet-pay-heading">
+            <label for="wallet-swap-amount">You pay</label>
+            <span id="wallet-pay-balance" class="wallet-swap-balance" hidden></span>
+          </div>
           <div>
             <input id="wallet-swap-amount" inputmode="decimal" autocomplete="off" maxlength="22" placeholder="0.00">
             <label class="wallet-token-picker">

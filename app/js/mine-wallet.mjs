@@ -1,6 +1,7 @@
 import { assertPublicKey, WBTC_MINT } from '/lib/wbtc.mjs';
 import { observeSolanaWallets } from './standard-wallets.mjs';
 import { SWAP_ASSETS, executeSwap, formatSwapUnits, parseSwapAmount, requestSwapQuote, signSwap, swapSignature } from './wbtc-swap.mjs';
+import { refreshWalletBalances, renderSwapBalance, setBalanceAddress } from './wallet-balances.mjs';
 
 const MAINNET = 'solana:mainnet';
 const EXCLUDED_ACCOUNT_DIGEST = 'bec25d2f90a17d738d4a684493e16e1fded81c07830226e8432176601ee45f85';
@@ -90,6 +91,7 @@ function clearAccount() {
   unsubscribe = undefined;
   wallet = undefined;
   account = undefined;
+  setBalanceAddress(undefined);
   walletAddress.textContent = '';
   walletAddress.removeAttribute('title');
   element('wallet-name').textContent = '';
@@ -103,6 +105,7 @@ async function showAccount(provider, accounts) {
   const update = ++version;
   // Discard an order as soon as its signer may have changed.
   account = undefined;
+  setBalanceAddress(undefined);
   if (swapStage === 'entry' || swapStage === 'review') clearQuote();
   walletAddress.textContent = '';
   renderView();
@@ -114,6 +117,7 @@ async function showAccount(provider, accounts) {
     if (wallet !== provider || version !== update) return;
     if (digest === EXCLUDED_ACCOUNT_DIGEST) throw new Error('Excluded account');
     account = selected;
+    setBalanceAddress(address);
     element('wallet-name').textContent = provider.name;
     renderIcon(element('wallet-account-icon'), provider);
     walletAddress.textContent = shortAddress(address);
@@ -122,6 +126,7 @@ async function showAccount(provider, accounts) {
     trigger.setAttribute('aria-label', 'Connected wallet');
     showStatus();
     renderView();
+    if (dialog.open) void refreshWalletBalances();
     scheduleQuote();
   } catch {
     if (wallet !== provider || version !== update) return;
@@ -174,12 +179,14 @@ function renderView() {
   swapSwitch.setAttribute('aria-pressed', String(swapping));
   element('wallet-connect').hidden = swapping || Boolean(account);
   element('wallet-connected').hidden = swapping || !account;
+  element('wallet-stats').hidden = swapping || !account;
   element('wallet-footnote').hidden = swapping;
   status.hidden = swapping || !status.textContent;
   form.hidden = !swapping;
   const addressNote = element('wallet-swap-account');
   addressNote.hidden = !account;
   addressNote.textContent = account ? `${wallet.name} · ${shortAddress(account.address)}` : '';
+  renderSwapBalance(assetInput.value);
   const editable = swapStage === 'entry' || swapStage === 'review';
   amountInput.disabled = assetInput.disabled = !editable;
   const waitingForQuote = Boolean(quoting || quoteDebounce);
@@ -338,6 +345,7 @@ async function approveSwap() {
       element('wallet-swap-receive-label').textContent = 'Received';
       receive.textContent = formatSwapUnits(result.received, 8);
       showSwapStatus(`Swap confirmed. ${formatSwapUnits(result.received, 8)} WBTC was credited to your wallet.`, 'success');
+      void refreshWalletBalances({ force: true });
       renderView();
       return;
     }
@@ -412,6 +420,7 @@ function openDialog(initialView, source) {
   renderWallets();
   renderView();
   dialog.showModal();
+  void refreshWalletBalances();
   if (initialView === 'swap') openSwap();
 }
 trigger.addEventListener('click', () => openDialog('wallet', trigger));
@@ -430,6 +439,7 @@ dialog.addEventListener('close', () => {
   }
   dialogTrigger.focus();
 });
+setInterval(() => { if (dialog.open && !document.hidden) void refreshWalletBalances(); }, 15_000);
 element('wallet-disconnect').addEventListener('click', async () => {
   const disconnect = wallet?.features['standard:disconnect'];
   clearAccount();

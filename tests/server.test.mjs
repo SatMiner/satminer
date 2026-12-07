@@ -8,6 +8,33 @@ import { createAppServer } from '../server.mjs';
 import { createMiningLedger } from '../server/mining-ledger.mjs';
 import { createMiningStore } from '../server/mining-store.mjs';
 
+test('wallet balance requests stay same-origin, bounded and uncached', async () => {
+  const address = '11111111111111111111111111111111';
+  const snapshot = { balances: { SOL: '10', USDC: '20', WBTC: '30' }, slots: { SOL: 1, USDC: 2, WBTC: 2 }, observedAt: new Date().toISOString() };
+  const seen = [];
+  const server = createAppServer({ walletStatsReader: async (key) => { seen.push(key); return snapshot; } });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const endpoint = base + '/api/wallet/stats';
+  const post = (body, origin = base) => fetch(endpoint, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  try {
+    assert.equal((await fetch(endpoint)).status, 405);
+    assert.equal((await post({ address }, 'https://example.test')).status, 403);
+    assert.equal((await post({ address, value: 1 })).status, 400);
+    assert.equal((await post({ address: 'x'.repeat(129) })).status, 413);
+    assert.deepEqual(seen, []);
+    const response = await post({ address });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    assert.deepEqual(await response.json(), snapshot);
+    assert.deepEqual(seen, [address]);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('practice HTTP isolates browser accounts and resumes acknowledged state after restart', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'satminer-ledger-test-'));
   const file = join(directory, 'journal', 'ledger.json');

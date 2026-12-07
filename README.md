@@ -24,6 +24,10 @@ Both positions share the same round. The server checks maximum payouts against t
 
 [Round calculation](lib/round-math.mjs) includes the SHA-256 draw, collapse threshold, multiplier curve, and fixed-point cap rounding. The verifier recomputes a recorded layer from its input. This checks the calculation. Independent proof of input selection and complete round history requires additional evidence. Practice rounds never transfer or issue BTC or WBTC.
 
+## Wallet balances and funding
+
+The console reads the connected wallet's finalized SOL, USDC, and Portal WBTC holdings. Set `SATMINER_WALLET_RPC_URL` on the server to use a dedicated Solana mainnet RPC provider. The default public RPC is shared and rate-limited. Jupiter swaps deliver WBTC to the connected wallet. [Live funding and settlement design](docs/live-money-flow.md).
+
 ## Hosting
 
 `node scripts/build-vercel.mjs` builds the public files. Vercel serves read-only Bitcoin and WBTC data and relays practice round requests to a single durable ledger writer. Hosted rounds use simulated WBTC. The console keeps browser practice available explicitly at `/mine?mode=local`.

@@ -1,10 +1,15 @@
 import { createBitcoinReader, createBitcoinTransactionReader } from '../server/bitcoin-network.mjs';
 import { loadPracticeGatewayConfig, servePracticeGateway } from '../server/practice-gateway.mjs';
 import { createWbtcPriceReader } from '../server/wbtc-price.mjs';
+import { serveWalletStats } from '../server/wallet-route.mjs';
+import { createWalletStatsReader } from '../server/wallet-stats.mjs';
 
 let practiceGateway;
 try { practiceGateway = loadPracticeGatewayConfig(); }
 catch { /* A misconfigured practice origin must not disable the public feeds. */ }
+let readWalletStats;
+try { readWalletStats = createWalletStatsReader(); }
+catch { /* A bad wallet RPC configuration must not disable the console. */ }
 
 const feeds = new Map([
   ['bitcoin', {
@@ -33,6 +38,10 @@ export default async function handler(request, response) {
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   response.setHeader('Cache-Control', 'no-store');
   const view = request.query?.view ?? new URL(request.url, 'http://localhost').searchParams.get('view');
+  if (view === 'wallet-stats') {
+    await serveWalletStats(request, response, readWalletStats, { publicOrigin: 'https://satminer.io' });
+    return;
+  }
   if (typeof view === 'string' && view.startsWith('practice-')) {
     await servePracticeGateway(request, response, view, practiceGateway);
     return;
