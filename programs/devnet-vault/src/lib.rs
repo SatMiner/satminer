@@ -3,6 +3,7 @@ use solana_program::{
     clock::Clock,
     entrypoint,
     entrypoint::ProgramResult,
+    instruction::{get_stack_height, TRANSACTION_LEVEL_STACK_HEIGHT},
     program::{invoke, invoke_signed},
     program_error::ProgramError,
     program_pack::Pack,
@@ -11,7 +12,10 @@ use solana_program::{
     sysvar::Sysvar,
 };
 #[allow(deprecated)]
-use solana_program::{system_instruction, system_program};
+use solana_program::{
+    system_instruction, system_program,
+    sysvar::instructions::{load_current_index_checked, load_instruction_at_checked},
+};
 use spl_token::state::{Account as TokenAccount, AccountState, Mint};
 
 entrypoint!(process_instruction);
@@ -21,6 +25,7 @@ const PORTAL_WBTC: Pubkey = solana_program::pubkey!("3NZ9JMVBmGAqocybic2c7LQCJSc
 const DECIMALS: u8 = 8;
 const CONFIG_SIZE: usize = 113;
 const USER_SIZE: usize = 137;
+const RECEIPT_SIZE: usize = 41;
 const MAX_SESSION_SLOTS: u64 = 9_000;
 
 #[repr(u32)]
@@ -33,6 +38,8 @@ enum Error {
     InvalidEpoch,
     PayoutTooHigh,
     UnderfundedVault,
+    MissingDepositFinish,
+    BelowMinimumDeposit,
 }
 
 fn reject(error: Error) -> ProgramError {
@@ -186,6 +193,18 @@ fn create_pda<'info>(
     seeds: [&[u8]; 3],
     size: usize,
 ) -> ProgramResult {
+    create_pda_with_owner(program, payer, pda, system, seeds, size, program)
+}
+
+fn create_pda_with_owner<'info>(
+    program: &Pubkey,
+    payer: &AccountInfo<'info>,
+    pda: &AccountInfo<'info>,
+    system: &AccountInfo<'info>,
+    seeds: [&[u8]; 3],
+    size: usize,
+    owner: &Pubkey,
+) -> ProgramResult {
     if !system_program::check_id(system.key)
         || !system_program::check_id(pda.owner)
         || !pda.data_is_empty()
@@ -213,7 +232,7 @@ fn create_pda<'info>(
         &[&seeds],
     )?;
     invoke_signed(
-        &system_instruction::assign(pda.key, program),
+        &system_instruction::assign(pda.key, owner),
         &[pda.clone(), system.clone()],
         &[&seeds],
     )
@@ -229,7 +248,18 @@ fn token_account(
         &ATA_PROGRAM,
     )
     .0;
-    if !spl_token::check_id(account.owner) || account.key != &associated {
+    if account.key != &associated {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    read_token_account(account, owner, mint)
+}
+
+fn read_token_account(
+    account: &AccountInfo,
+    owner: &Pubkey,
+    mint: &Pubkey,
+) -> Result<TokenAccount, ProgramError> {
+    if !spl_token::check_id(account.owner) {
         return Err(ProgramError::InvalidAccountData);
     }
     let data = TokenAccount::unpack(&account.try_borrow_data()?)?;
@@ -340,35 +370,14 @@ fn move_user_tokens<'info>(
     }
     vault_token(&config, config_account.key, vault)?;
     token_account(user_ata, owner.key, mint.key)?;
-    let mut user = if deposit
-        && system_program::check_id(user_account.owner)
-        && user_account.data_is_empty()
-    {
-        let user = User {
-            config: *config_account.key,
-            owner: *owner.key,
-            free: 0,
-            locked_stake: 0,
-            locked_house: 0,
-            epoch: 0,
-            expiry: 0,
-            digest: [0; 32],
-        };
-        require_writable(&[owner])?;
-        create_pda(
-            program,
-            owner,
-            user_account,
-            system,
-            user.seeds(),
-            USER_SIZE,
-        )?;
-        user
-    } else {
-        let user = User::read(program, user_account, config_account.key)?;
-        user.authorize(owner)?;
-        user
-    };
+    let mut user = user_for_move(
+        program,
+        owner,
+        config_account,
+        user_account,
+        system,
+        deposit,
+    )?;
     if deposit {
         user.free = add(user.free, amount)?;
         config.accounted = add(config.accounted, amount)?;
@@ -388,6 +397,183 @@ fn move_user_tokens<'info>(
             &[&[a, b, c, &[bump]]],
         )?;
     }
+    config.write(config_account)?;
+    user.write(user_account)
+}
+
+fn user_for_move<'info>(
+    program: &Pubkey,
+    owner: &AccountInfo<'info>,
+    config_account: &AccountInfo<'info>,
+    user_account: &AccountInfo<'info>,
+    system: &AccountInfo<'info>,
+    create: bool,
+) -> Result<User, ProgramError> {
+    if create && system_program::check_id(user_account.owner) && user_account.data_is_empty() {
+        let user = User {
+            config: *config_account.key,
+            owner: *owner.key,
+            free: 0,
+            locked_stake: 0,
+            locked_house: 0,
+            epoch: 0,
+            expiry: 0,
+            digest: [0; 32],
+        };
+        require_writable(&[owner])?;
+        create_pda(
+            program,
+            owner,
+            user_account,
+            system,
+            user.seeds(),
+            USER_SIZE,
+        )?;
+        Ok(user)
+    } else {
+        let user = User::read(program, user_account, config_account.key)?;
+        user.authorize(owner)?;
+        Ok(user)
+    }
+}
+
+fn swap_deposit<'info>(
+    program: &Pubkey,
+    accounts: &[AccountInfo<'info>],
+    instruction: &[u8],
+) -> ProgramResult {
+    let [owner, config_account, user_account, stage, vault, mint, token, system, receipt, instructions] =
+        accounts
+    else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
+    require_signer(owner, owner.key)?;
+    require_writable(&[owner, config_account, user_account, stage, vault, receipt])?;
+    if get_stack_height() != TRANSACTION_LEVEL_STACK_HEIGHT
+        || !spl_token::check_id(token.key)
+        || !system_program::check_id(system.key)
+    {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let current = load_current_index_checked(instructions)?;
+    let minimum = u64_at(instruction, 9);
+    let deadline = u64_at(instruction, 17);
+    let slot = Clock::get()?.slot;
+    if minimum == 0 || deadline < slot || deadline - slot > 300 {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let mut config = Config::read(program, config_account)?;
+    if mint.key != &config.mint || !spl_token::check_id(mint.owner) {
+        return Err(ProgramError::InvalidArgument);
+    }
+    vault_token(&config, config_account.key, vault)?;
+
+    let nonce = &instruction[1..9];
+    let user_seeds = [
+        b"user".as_slice(),
+        config_account.key.as_ref(),
+        owner.key.as_ref(),
+    ];
+    let receipt_seeds = [b"receipt".as_slice(), user_account.key.as_ref(), nonce];
+    let stage_seeds = [
+        b"swap-stage".as_slice(),
+        receipt.key.as_ref(),
+        owner.key.as_ref(),
+    ];
+    if Pubkey::find_program_address(&user_seeds, program).0 != *user_account.key
+        || Pubkey::find_program_address(&receipt_seeds, program).0 != *receipt.key
+        || Pubkey::find_program_address(&stage_seeds, program).0 != *stage.key
+    {
+        return Err(ProgramError::InvalidSeeds);
+    }
+    if !system_program::check_id(receipt.owner) || !receipt.data_is_empty() {
+        return Err(ProgramError::AccountAlreadyInitialized);
+    }
+
+    if instruction[0] == 7 {
+        // A Begin cannot leave funds or a staging account behind. An identical
+        // top-level Finish must follow it in this atomic transaction.
+        let mut later = usize::from(current) + 1;
+        loop {
+            let next = load_instruction_at_checked(later, instructions)
+                .map_err(|_| reject(Error::MissingDepositFinish))?;
+            if next.program_id == *program
+                && next.data.first() == Some(&8)
+                && next.data.get(1..) == Some(&instruction[1..])
+                && next
+                    .accounts
+                    .iter()
+                    .map(|a| a.pubkey)
+                    .eq(accounts.iter().map(|a| *a.key))
+            {
+                break;
+            }
+            later += 1;
+        }
+        create_pda_with_owner(
+            program,
+            owner,
+            stage,
+            system,
+            stage_seeds,
+            TokenAccount::LEN,
+            token.key,
+        )?;
+        return invoke(
+            &spl_token::instruction::initialize_account3(
+                token.key,
+                stage.key,
+                mint.key,
+                config_account.key,
+            )?,
+            &[stage.clone(), mint.clone(), token.clone()],
+        );
+    }
+
+    let staged = read_token_account(stage, config_account.key, mint.key)?;
+    if staged.amount < minimum {
+        return Err(reject(Error::BelowMinimumDeposit));
+    }
+    if staged.delegate.is_some() || staged.close_authority.is_some() {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    let mut user = user_for_move(program, owner, config_account, user_account, system, true)?;
+    user.free = add(user.free, staged.amount)?;
+    config.accounted = add(config.accounted, staged.amount)?;
+    let [a, b, c] = config.seeds();
+    let (_, bump) = Pubkey::find_program_address(&[a, b, c], program);
+    let bump = [bump];
+    let signer = &[&[a, b, c, &bump][..]];
+    transfer(
+        stage,
+        vault,
+        mint,
+        config_account,
+        token,
+        staged.amount,
+        signer,
+    )?;
+    invoke_signed(
+        &spl_token::instruction::close_account(
+            token.key,
+            stage.key,
+            owner.key,
+            config_account.key,
+            &[],
+        )?,
+        &[
+            stage.clone(),
+            owner.clone(),
+            config_account.clone(),
+            token.clone(),
+        ],
+        signer,
+    )?;
+    create_pda(program, owner, receipt, system, receipt_seeds, RECEIPT_SIZE)?;
+    let mut data = receipt.try_borrow_mut_data()?;
+    data[0] = 1;
+    data[1..33].copy_from_slice(owner.key.as_ref());
+    write_u64(&mut data, 33, staged.amount);
     config.write(config_account)?;
     user.write(user_account)
 }
@@ -528,9 +714,9 @@ fn session(program: &Pubkey, accounts: &[AccountInfo], code: u8, data: &[u8]) ->
 pub fn process_instruction(
     program: &Pubkey,
     accounts: &[AccountInfo],
-    data: &[u8],
+    instruction: &[u8],
 ) -> ProgramResult {
-    let Some((&code, data)) = data.split_first() else {
+    let Some((&code, data)) = instruction.split_first() else {
         return Err(ProgramError::InvalidInstructionData);
     };
     match (code, data.len()) {
@@ -538,6 +724,7 @@ pub fn process_instruction(
         (1 | 2, 8) => move_user_tokens(program, accounts, u64_at(data, 0), code == 1),
         (3, 8) => fund_reserve(program, accounts, u64_at(data, 0)),
         (4, 56) | (5, 16) | (6, 8) => session(program, accounts, code, data),
+        (7 | 8, 24) => swap_deposit(program, accounts, instruction),
         _ => Err(ProgramError::InvalidInstructionData),
     }
 }

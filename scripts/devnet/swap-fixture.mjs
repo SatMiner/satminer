@@ -43,7 +43,7 @@ export function quoteFixtureSwap(inputAsset, inputAmount) {
  */
 export function buildFixtureSwapDeposit({
   web3, splToken, genesisHash, user, liquidityAuthority, inputAsset, inputAmount,
-  minimumOut, expiresAt, usdcMint, wbtcMint, makeDepositInstruction,
+  minimumOut, expiresAt, usdcMint, wbtcMint, deposit,
 }) {
   if (genesisHash !== DEVNET_GENESIS_HASH) throw new Error('This fixture requires Solana devnet.');
   const now = Date.now();
@@ -54,7 +54,8 @@ export function buildFixtureSwapDeposit({
   const liquidityAddress = fixtureAddress(liquidityAuthority, 'fixture liquidity authority');
   const usdcAddress = fixtureAddress(usdcMint, 'test USDC mint');
   const wbtcAddress = fixtureAddress(wbtcMint, 'test WBTC mint');
-  if (new Set([userAddress, liquidityAddress, usdcAddress, wbtcAddress]).size !== 4) {
+  const stageAddress = fixtureAddress(deposit.stage, 'deposit staging account');
+  if (new Set([userAddress, liquidityAddress, usdcAddress, wbtcAddress, stageAddress]).size !== 5) {
     throw new Error('Use separate user, liquidity authority and test mint addresses.');
   }
   if ([usdcAddress, wbtcAddress].some((address) => address === WBTC_MINT || address === MAINNET_USDC_MINT)) {
@@ -66,13 +67,10 @@ export function buildFixtureSwapDeposit({
 
   const {
     TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync,
-    createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction,
+    createTransferCheckedInstruction,
   } = splToken;
   const userWbtcAta = getAssociatedTokenAddressSync(wbtcMint, user, false, TOKEN_PROGRAM_ID);
   const liquidityWbtcAta = getAssociatedTokenAddressSync(wbtcMint, liquidityAuthority, false, TOKEN_PROGRAM_ID);
-  const receiveAccount = createAssociatedTokenAccountIdempotentInstruction(
-    user, userWbtcAta, user, wbtcMint, TOKEN_PROGRAM_ID,
-  );
   const payment = inputAsset === 'SOL'
     ? web3.SystemProgram.transfer({ fromPubkey: user, toPubkey: liquidityAuthority, lamports: amountIn })
     : createTransferCheckedInstruction(
@@ -81,9 +79,10 @@ export function buildFixtureSwapDeposit({
       amountIn, USDC_DECIMALS, [], TOKEN_PROGRAM_ID,
     );
   const receive = createTransferCheckedInstruction(
-    liquidityWbtcAta, wbtcMint, userWbtcAta, liquidityAuthority, amountOut, WBTC_DECIMALS, [], TOKEN_PROGRAM_ID,
+    liquidityWbtcAta, wbtcMint, deposit.stage, liquidityAuthority, amountOut, WBTC_DECIMALS, [], TOKEN_PROGRAM_ID,
   );
-  const deposit = makeDepositInstruction({ amount: amountOut, sourceTokenAccount: userWbtcAta });
-  if (!(deposit instanceof web3.TransactionInstruction)) throw new TypeError('Expected one SatMiner vault deposit instruction.');
-  return { instructions: [receiveAccount, payment, receive, deposit], amountOut, userWbtcAta, requiredCoSigner: liquidityAuthority };
+  if (![deposit.begin, deposit.finish].every((ix) => ix instanceof web3.TransactionInstruction)) {
+    throw new TypeError('Expected a matched pair of SatMiner deposit instructions.');
+  }
+  return { instructions: [deposit.begin, payment, receive, deposit.finish], amountOut, userWbtcAta, requiredCoSigner: liquidityAuthority };
 }

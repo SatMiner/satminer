@@ -14,6 +14,7 @@ The fixed account ABI starts with version byte `1`. Pubkeys are raw 32-byte valu
 | --- | ---: | --- |
 | Config | 113 | operator 1, mint 33, vault ATA 65, free house reserve 97, total accounted vault funds 105 |
 | User | 137 | config 1, owner 33, free funds 65, allocated stake 73, allocated house reserve 81, epoch 89, expiry slot 97, session digest 105 |
+| Swap deposit receipt | 41 | owner 1, actual credited amount 33 |
 
 ## Instructions
 
@@ -28,8 +29,12 @@ All instruction data starts with a one-byte opcode and accepts only the exact le
 | 4 Allocate session | stake, reserve, expiry slot, 32-byte session digest | owner S, config W, user PDA W |
 | 5 Checkpoint and close session | epoch, final user amount | operator S, config W, user PDA W |
 | 6 Refund expired allocation | epoch | owner S, config W, user PDA W |
+| 7 Begin swap deposit | nonce, minimum output, last valid slot | owner SW, config W, user PDA W, staging account W, vault ATA W, mint, SPL Token program, system program, receipt W, Instructions sysvar |
+| 8 Finish swap deposit | nonce, minimum output, last valid slot | same as Begin swap deposit |
 
-Deposit checks the source ATA and transfers the exact amount from the signing owner. This supports atomic use with a devnet swap fixture that credits an exact amount to that ATA. A production variable-output route would need a reviewed balance-delta funding instruction.
+Direct deposits transfer the exact amount from the signing owner's ATA. A swap deposit initializes an empty SPL token account, receives the swap output and credits the entire resulting amount to the owner if it meets the signed minimum. Begin requires a matching top-level Finish in the same transaction. Finish returns the staging rent to the owner and writes a permanent receipt to prevent nonce reuse. A failed minimum or late transaction rolls back the swap. Network fees may still apply.
+
+The receipt PDA seeds are `["receipt", user PDA, nonce]`. The nonce is an eight-byte little-endian integer. The temporary account seeds are `["swap-stage", receipt PDA, owner]`. The slot deadline can be at most 300 slots ahead when the instructions execute. The owner funds the first user account and each receipt. A separate allocation in the same transaction can use the minimum guaranteed deposit or a smaller amount, leaving any surplus withdrawable.
 
 Only the owner can allocate funds. The owner can keep free funds withdrawable while the operator settles only the explicit session stake and reserved house liquidity. One allocation may be active per owner and vault. The expiry must be at most 9,000 slots in the future. After expiry, the owner can refund the original stake and the reserved liquidity returns to the house. An expired session cannot be checkpointed by the operator. Off-chain winnings depend on the operator's checkpoint.
 

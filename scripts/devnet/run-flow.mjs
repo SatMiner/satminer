@@ -95,6 +95,7 @@ setup.push(await send([
 setup.push(await send([
   createAta(wbtcMint.publicKey, payer.publicKey), createAta(usdcMint.publicKey, payer.publicKey),
   createAta(usdcMint.publicKey, owner.publicKey), createAta(wbtcMint.publicKey, vault.config, true),
+  createAta(wbtcMint.publicKey, owner.publicKey),
   token.createMintToCheckedInstruction(wbtcMint.publicKey, vault.userToken(payer.publicKey), payer.publicKey, 1_000_000n, 8),
   token.createMintToCheckedInstruction(usdcMint.publicKey, ata(usdcMint.publicKey, owner.publicKey), payer.publicKey, 100_000_000n, 6),
   vault.initialize(), vault.fund(500_000n),
@@ -160,6 +161,7 @@ const roundsOptions = {
 };
 
 const results = [];
+const minimumOut = 1_950n;
 function isVaultRejection(code) {
   return (error) => [
     error.message,
@@ -173,12 +175,14 @@ for (const [inputAsset, inputAmount] of [['SOL', 20_000_000n], ['USDC', 2_000_00
   time = Math.max(time + 1, Date.now());
   const capability = randomBytes(32).toString('hex');
   const digest = createHash('sha256').update(capability).digest();
-  const expiry = BigInt(await environment.slot()) + 1_200n;
+  const slot = BigInt(await environment.slot());
+  const expiry = slot + 1_200n;
+  const nonce = BigInt(results.length);
+  const deposit = vault.swapDeposit(owner.publicKey, nonce, minimumOut, slot + 250n);
   const fixture = buildFixtureSwapDeposit({
     web3, splToken: token, genesisHash: DEVNET_GENESIS_HASH, user: owner.publicKey, liquidityAuthority: payer.publicKey,
-    inputAsset, inputAmount, minimumOut: 2_000n, expiresAt: Date.now() + 30_000,
-    usdcMint: usdcMint.publicKey, wbtcMint: wbtcMint.publicKey,
-    makeDepositInstruction: ({ amount, sourceTokenAccount }) => vault.deposit(owner.publicKey, amount, sourceTokenAccount),
+    inputAsset, inputAmount, minimumOut, expiresAt: Date.now() + 30_000,
+    usdcMint: usdcMint.publicKey, wbtcMint: wbtcMint.publicKey, deposit,
   });
   const liquidityInput = inputAsset === 'SOL'
     ? () => connection.getBalance(payer.publicKey, 'finalized').then(BigInt)
@@ -188,18 +192,28 @@ for (const [inputAsset, inputAmount] of [['SOL', 20_000_000n], ['USDC', 2_000_00
     // Roll back both token movements when the last instruction rejects.
     const backing = await tokenUnits(vault.vault);
     const treasury = await connection.getBalance(payer.publicKey, 'finalized');
+    await assert.rejects(send([deposit.begin], owner, [owner]), isVaultRejection(9));
+    const aboveQuote = vault.swapDeposit(owner.publicKey, 0n, 2_001n, slot + 250n);
+    await assert.rejects(send([deposit.begin, aboveQuote.finish], owner, [owner]), isVaultRejection(9));
+    await assert.rejects(send([aboveQuote.begin, ...fixture.instructions.slice(1, -1), aboveQuote.finish], owner, [owner, payer]), isVaultRejection(10));
     await assert.rejects(send([...fixture.instructions, vault.allocate(owner.publicKey, 2_001n, reserveUnits, expiry, digest)], owner, [owner, payer]), isVaultRejection(1));
     assert.equal(await tokenUnits(vault.vault), backing);
     assert.equal(await connection.getBalance(payer.publicKey, 'finalized'), treasury);
     assert.equal(await connection.getAccountInfo(vault.userState(owner.publicKey), 'finalized'), null);
+    assert.equal(await connection.getAccountInfo(deposit.stage, 'finalized'), null);
+    assert.equal(await connection.getAccountInfo(deposit.receipt, 'finalized'), null);
   }
   const funding = await send([
-    ...fixture.instructions, vault.allocate(owner.publicKey, fixture.amountOut, reserveUnits, expiry, digest),
+    ...fixture.instructions, vault.allocate(owner.publicKey, minimumOut, reserveUnits, expiry, digest),
   ], owner, [owner, payer]);
   assert.equal(await liquidityInput() - beforeSwap, inputAmount);
+  assert.equal(await vault.readDeposit(connection, owner.publicKey, nonce), fixture.amountOut);
+  assert.equal(await connection.getAccountInfo(deposit.stage, 'finalized'), null);
+  await assert.rejects(send(fixture.instructions, owner, [owner, payer]), /already initialized|already in use|AccountAlreadyInitialized/i);
+  assert.equal(await liquidityInput() - beforeSwap, inputAmount);
   const funded = await vault.readUser(connection, owner.publicKey);
-  assert.equal(funded.free, 0n);
-  assert.equal(funded.stake, 2_000n);
+  assert.equal(funded.free, fixture.amountOut - minimumOut);
+  assert.equal(funded.stake, minimumOut);
   assert.equal(funded.reserve, reserveUnits);
   assert.equal(await tokenUnits(fixture.userWbtcAta), inputAsset === 'SOL' ? 0n : 2_008n);
   const proof = { owner: owner.publicKey.toBase58(), epoch: funded.epoch.toString() };
@@ -222,7 +236,7 @@ for (const [inputAsset, inputAmount] of [['SOL', 20_000_000n], ['USDC', 2_000_00
     });
     assert.equal(unauthenticated.status, 403);
     const opened = await request('/session', { token: capability, proof });
-    assert.equal(opened.snapshot.balance, '2000');
+    assert.equal(opened.snapshot.balance, '1950');
     const readsAfterOpen = admissionReads;
     const commit = {
       requestId: randomUUID(), action: 'commit', roundId: opened.snapshot.nextRound,
@@ -231,12 +245,12 @@ for (const [inputAsset, inputAmount] of [['SOL', 20_000_000n], ['USDC', 2_000_00
     const startCommit = performance.now();
     const committed = await request('/actions', commit);
     const commitMs = performance.now() - startCommit;
-    assert.equal(committed.snapshot.balance, '1800');
+    assert.equal(committed.snapshot.balance, '1750');
     assert.deepEqual((await request('/actions', commit)).receipt, committed.receipt);
     // Resume the same funded positions and accepted-request journal on restart.
     await api.close();
     api = await openDevnetRoundApi(createDevnetRounds(roundsOptions));
-    assert.equal((await request('/snapshot')).snapshot.balance, '1800');
+    assert.equal((await request('/snapshot')).snapshot.balance, '1750');
     time += queueMs + tickMs;
     const extractMs = [];
     for (const id of ['A', 'B']) {
@@ -247,7 +261,7 @@ for (const [inputAsset, inputAmount] of [['SOL', 20_000_000n], ['USDC', 2_000_00
     }
     assert.equal(admissionReads, readsAfterOpen, 'Round actions went back to the chain.');
     const { checkpoint } = await request('/actions', { requestId: randomUUID(), action: 'close' });
-    assert.equal(checkpoint.playerAmount, '2008');
+    assert.equal(checkpoint.playerAmount, '1958');
     assert.equal(checkpoint.houseAmount, (reserveUnits - 8n).toString());
     await assert.rejects(send([vault.settle(owner.publicKey, funded.epoch, reserveUnits + 2_001n)], payer, [payer]), isVaultRejection(7));
     assert.deepEqual(await vault.readUser(connection, owner.publicKey), funded);

@@ -1,6 +1,6 @@
 # Devnet funding and settlement test
 
-The test runner exercises SOL and test USDC funding, Commit A+B, Extract A and B, on-chain checkpoint, and withdrawal of test WBTC. It uses fixed test liquidity and fresh mints. Jupiter routes on Solana mainnet, so a devnet trade uses a fixture liquidity co-signer. The player approves one transaction for the conversion, deposit, and session allocation.
+The test runner exercises SOL and test USDC funding, Commit A+B, Extract A and B, on-chain checkpoint, and withdrawal of test WBTC. It uses fixed test liquidity and fresh mints. Jupiter routes on Solana mainnet, so the test uses a fixture liquidity co-signer. The player approves one transaction for the conversion, deposit, and session allocation. The swap deposits its full output through a temporary program-controlled SPL token account. The session allocates only the signed minimum and leaves any surplus available to withdraw. The runner checks the deposit receipt, replay rejection, slippage rollback and withdrawal.
 
 The vault controls test WBTC. The owner can withdraw unlocked WBTC without an operator signature. An active session permits the operator to checkpoint only its allocated stake and reserved house WBTC. If the session expires before checkpointing, the owner can recover the original allocation. Off-chain wins are available to withdraw after checkpointing.
 

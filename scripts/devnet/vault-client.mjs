@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { PublicKey, SystemProgram, TransactionInstruction } from '@solana/web3.js';
+import { PublicKey, SYSVAR_INSTRUCTIONS_PUBKEY, SystemProgram, TransactionInstruction } from '@solana/web3.js';
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { u64le } from '../../lib/round-math.mjs';
 import { assertPublicKey, WBTC_MINT } from '../../lib/wbtc.mjs';
@@ -20,6 +20,9 @@ export function createVaultClient({ program, operator, mint }) {
   const config = PublicKey.findProgramAddressSync([Buffer.from('vault'), operator.toBuffer(), mint.toBuffer()], program)[0];
   const vault = getAssociatedTokenAddressSync(mint, config, true);
   const userState = (owner) => PublicKey.findProgramAddressSync([Buffer.from('user'), config.toBuffer(), fixtureKey(owner).toBuffer()], program)[0];
+  const receiptAddress = (owner, nonce) => PublicKey.findProgramAddressSync([
+    Buffer.from('receipt'), userState(owner).toBuffer(), u64le(nonce),
+  ], program)[0];
   const userToken = (owner) => getAssociatedTokenAddressSync(mint, fixtureKey(owner));
   const meta = (pubkey, isSigner = false, isWritable = false) => ({ pubkey, isSigner, isWritable });
   const ro = (key) => meta(key);
@@ -38,6 +41,23 @@ export function createVaultClient({ program, operator, mint }) {
     program, config, vault, userState, userToken,
     initialize: () => ix(0, [meta(operator, true, true), rw(config), ro(mint), ro(vault), ro(SystemProgram.programId)]),
     deposit: (owner, amount, account) => userMove(1, owner, amount, account),
+    swapDeposit(owner, nonce, minimum, deadline) {
+      owner = fixtureKey(owner);
+      const user = userState(owner);
+      const receipt = receiptAddress(owner, nonce);
+      const stage = PublicKey.findProgramAddressSync([Buffer.from('swap-stage'), receipt.toBuffer(), owner.toBuffer()], program)[0];
+      const accounts = [meta(owner, true, true), rw(config), rw(user), rw(stage), rw(vault), ro(mint),
+        ro(TOKEN_PROGRAM_ID), ro(SystemProgram.programId), rw(receipt), ro(SYSVAR_INSTRUCTIONS_PUBKEY)];
+      const data = [u64le(nonce), u64le(minimum), u64le(deadline)];
+      return { stage, receipt, begin: ix(7, accounts, ...data), finish: ix(8, accounts, ...data) };
+    },
+    async readDeposit(connection, owner, nonce) {
+      const account = await connection.getAccountInfo(receiptAddress(owner, nonce), 'finalized');
+      const data = account?.data;
+      if (!account?.owner.equals(program) || data.length !== 41 || data[0] !== 1
+        || !new PublicKey(data.subarray(1, 33)).equals(owner)) throw new Error('Missing or invalid finalized deposit receipt.');
+      return data.readBigUInt64LE(33);
+    },
     withdraw: (owner, amount) => userMove(2, owner, amount),
     fund: (amount) => ix(3, [
       meta(operator, true), rw(config), rw(userToken(operator)), rw(vault), ro(mint), ro(TOKEN_PROGRAM_ID),
