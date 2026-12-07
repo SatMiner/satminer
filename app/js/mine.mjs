@@ -652,7 +652,7 @@ if (localMode) {
   text('settings-mode', 'Local storage');
   text('settings-intro', 'This browser stores your practice balance and receipts. Resetting starts a fresh local session.');
   $('local-reserve').hidden = false;
-  const modeLink = $('practice-mode-link');
+  const modeLink = $('practice-fallback-link');
   if (browserPracticeDefault) modeLink.hidden = true;
   else {
     modeLink.textContent = 'Open server practice';
