@@ -1,0 +1,106 @@
+name: Practice container
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Test and smoke-test container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Run Node tests on the release runtime
+        run: docker build --target test --tag satminer:test .
+      - name: Boot the built image and verify its HTTP endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --tag satminer:smoke .
+          ledger_volume="satminer-smoke-${GITHUB_RUN_ID}"
+          scratch="$(mktemp -d)"
+          cleanup() {
+            docker rm -f satminer-smoke >/dev/null 2>&1 || true
+            docker volume rm "$ledger_volume" >/dev/null 2>&1 || true
+            rm -f "$scratch/cookies" "$scratch/mine" "$scratch/verify"
+            rmdir "$scratch"
+          }
+          trap cleanup EXIT
+          docker volume create "$ledger_volume" >/dev/null
+          boot() {
+            docker run --detach --name satminer-smoke --read-only \
+              --publish 127.0.0.1:4173:4173 \
+              --mount "type=volume,source=$ledger_volume,target=/var/lib/satminer" \
+              satminer:smoke >/dev/null
+            for attempt in {1..15}; do
+              if curl -fsS --max-time 2 "$base/health" 2>/dev/null \
+                | jq -e '.ok and .product == "SatMiner" and .liveEnabled == false' >/dev/null; then
+                return 0
+              fi
+              sleep 1
+            done
+            docker logs satminer-smoke >&2
+            return 1
+          }
+          base=http://127.0.0.1:4173
+          boot
+          curl -fsS --max-time 4 "$base/mine" > "$scratch/mine"
+          curl -fsS --max-time 4 "$base/verify" > "$scratch/verify"
+          grep -q 'Mining console' "$scratch/mine"
+          grep -q 'Receipt inputs' "$scratch/verify"
+          curl -fsS --max-time 4 --cookie-jar "$scratch/cookies" \
+            -H "Origin: $base" -H 'Content-Type: application/json' --data '{}' \
+            "$base/api/practice/ledger/session" \
+            | jq -e '.snapshot.balance | tonumber > 0'
+          docker stop --time 3 satminer-smoke >/dev/null
+          docker rm satminer-smoke >/dev/null
+          boot
+          curl -fsS --max-time 4 --cookie "$scratch/cookies" "$base/api/practice/ledger" \
+            | jq -e '.snapshot.balance | tonumber > 0'
+
+  publish:
+    name: Publish official release image
+    if: github.event_name == 'release' && github.repository == 'SatMiner/satminer' && !github.event.release.prerelease
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build the tagged release
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$GITHUB_REF" == "refs/tags/$RELEASE_TAG" ]]
+          version=$(jq -er .version package.json)
+          [[ "$RELEASE_TAG" == "v$version" ]]
+          image="ghcr.io/satminer/satminer:$version"
+          docker build --tag "$image" \
+            --label "org.opencontainers.image.version=$version" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" .
+          printf 'RELEASE_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+      - name: Publish to GitHub Container Registry
+        shell: bash
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          docker push "$RELEASE_IMAGE"
