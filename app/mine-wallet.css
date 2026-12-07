@@ -572,18 +572,24 @@
   #wallet-toolbar-label { display: none; }
 }
 @media (max-width: 520px) {
-  .console-header:has(.funding-actions:not([hidden])) { flex-wrap: wrap; min-height: 76px; }
+  .console-header:has(.funding-actions:not([hidden])) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 5px 8px;
+    padding-block: 6px;
+    min-height: 76px;
+  }
+  .console-header .brand { grid-area: 1 / 1 / 2 / 3; justify-self: start; }
+  .console-header .mode-status { grid-area: 2 / 1; justify-self: start; }
+  .console-header .funding-actions { grid-area: 1 / 3; justify-self: end; }
+  .console-header .mobile-details { grid-area: 2 / 3; justify-self: end; }
   .console-header:has(.funding-actions:not([hidden])) .header-balance {
-    order: 5;
-    flex: 0 0 100%;
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
+    grid-area: 2 / 2;
+    min-width: 0;
+    align-items: flex-end;
     margin: 0;
   }
-  .console-header:has(.funding-actions:not([hidden])) .header-balance > span { display: block; }
-  .console-header:has(.funding-actions:not([hidden])) .header-balance strong { display: flex; align-items: baseline; gap: 4px; }
-  .funding-actions { margin-left: auto; }
 }
 
 @media (max-width: 560px) {
