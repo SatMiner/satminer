@@ -56,32 +56,39 @@ function setFunding(data) {
   const percentLabel = $('mainnet-funding-percent');
   try {
     if (data?.available !== true) throw new Error('Funding unavailable');
+    const unclaimed = atoms(data.unclaimedFeeAtoms);
     const fees = atoms(data.feeReceiverAtoms);
     const reserve = atoms(data.reserveAtoms);
-    const total = assertU64(fees + reserve);
+    const total = assertU64(unclaimed + fees + reserve);
     const target = atoms(data.targetAtoms);
     const date = new Date(data.observedAt);
-    if (target !== 1_000_000n || !Number.isFinite(date.getTime()) || total !== atoms(data.progressAtoms)) {
+    if (target !== 1_000_000n || typeof data.observedAt !== 'string'
+      || !Number.isFinite(date.getTime()) || total !== atoms(data.progressAtoms)) {
       throw new Error('Invalid funding state');
     }
     const bounded = total > target ? target : total;
-    progress.value = Number(bounded) / Number(target) * 100;
+    progress.value = Number(bounded * 100n) / Number(target);
+    progress.toggleAttribute('data-has-progress', bounded > 0n);
     if (percentLabel) {
       percentLabel.hidden = false;
-      percentLabel.textContent = `${(Number(bounded * 10_000n / target) / 100).toLocaleString('en-GB')}%`;
+      percentLabel.textContent = `${progress.value.toLocaleString('en-GB', { maximumFractionDigits: 4 })}%`;
     }
     $('mainnet-funded').textContent = `${formatWbtc(total)} WBTC`;
     $('mainnet-target').textContent = `${formatWbtc(target)} WBTC`;
     $('mainnet-verified').textContent = `${formatWbtc(reserve)} WBTC`;
     $('mainnet-pending').textContent = `${formatWbtc(fees)} WBTC`;
+    $('mainnet-unclaimed').textContent = `${formatWbtc(unclaimed)} WBTC`;
     observed.dateTime = date.toISOString();
     observed.textContent = `Checked ${date.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })} UTC`;
-    note.textContent = total >= target && reserve < target ? 'Funds must be credited to the vault before launch.' : '';
+    note.textContent = total >= target && reserve < target ? 'The vault still needs its 0.01 WBTC credit before launch.' : '';
     note.hidden = !note.textContent;
   } catch {
     progress.removeAttribute('value');
+    progress.removeAttribute('data-has-progress');
     if (percentLabel) percentLabel.hidden = true;
-    for (const id of ['mainnet-funded', 'mainnet-verified', 'mainnet-pending']) $(id).textContent = 'Unavailable';
+    for (const id of ['mainnet-funded', 'mainnet-verified', 'mainnet-pending', 'mainnet-unclaimed']) {
+      $(id).textContent = 'Unavailable';
+    }
     observed.removeAttribute('datetime');
     observed.textContent = '';
     note.textContent = 'Waiting for a verified Solana balance.';
