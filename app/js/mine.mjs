@@ -663,4 +663,3 @@ if (localMode) {
   session.start();
 }
 render(); if (session.snapshot?.recovery) announce(session.snapshot.recovery);
-text('release-status', 'Live WBTC is unavailable. This console uses a simulated practice balance.');

@@ -8,7 +8,10 @@ const EXCLUDED_ACCOUNT_DIGEST = 'bec25d2f90a17d738d4a684493e16e1fded81c07830226e
 const appUrl = 'https://satminer.io/mine';
 const element = (id) => document.getElementById(id);
 const trigger = element('wallet-open');
-const swapTrigger = element('wallet-swap-launch');
+const depositTrigger = element('wallet-swap-launch');
+const toolbarLabel = element('wallet-toolbar-label');
+const depositStatus = element('deposit-launch-status');
+const viewSwitch = element('wallet-view-wallet').parentElement;
 const walletSwitch = element('wallet-view-wallet');
 const swapSwitch = element('wallet-swap-open');
 const dialog = element('wallet-dialog');
@@ -97,6 +100,7 @@ function clearAccount() {
   element('wallet-name').textContent = '';
   trigger.removeAttribute('data-connected');
   trigger.setAttribute('aria-label', 'Wallet');
+  toolbarLabel.textContent = 'Wallet';
   if (swapStage === 'entry' || swapStage === 'review') clearQuote();
   renderView();
 }
@@ -124,6 +128,7 @@ async function showAccount(provider, accounts) {
     walletAddress.title = address;
     trigger.setAttribute('data-connected', '');
     trigger.setAttribute('aria-label', 'Connected wallet');
+    toolbarLabel.textContent = address.slice(0, 4) + '…' + address.slice(-4);
     showStatus();
     renderView();
     if (dialog.open) void refreshWalletBalances();
@@ -174,14 +179,17 @@ const shortAddress = (address) => address.slice(0, 6) + '…' + address.slice(-5
 
 function renderView() {
   const swapping = view === 'swap';
-  title.textContent = swapping ? 'Swap to WBTC' : account ? 'Your wallet' : 'Connect wallet';
+  const opening = view === 'deposit';
+  title.textContent = opening ? 'Deposit status' : swapping ? 'Buy WBTC' : account ? 'Your wallet' : 'Connect wallet';
+  viewSwitch.hidden = opening;
+  depositStatus.hidden = !opening;
   walletSwitch.setAttribute('aria-pressed', String(!swapping));
   swapSwitch.setAttribute('aria-pressed', String(swapping));
-  element('wallet-connect').hidden = swapping || Boolean(account);
-  element('wallet-connected').hidden = swapping || !account;
-  element('wallet-stats').hidden = swapping || !account;
-  element('wallet-footnote').hidden = swapping;
-  status.hidden = swapping || !status.textContent;
+  element('wallet-connect').hidden = view !== 'wallet' || Boolean(account);
+  element('wallet-connected').hidden = view !== 'wallet' || !account;
+  element('wallet-stats').hidden = view !== 'wallet' || !account;
+  element('wallet-footnote').hidden = view !== 'wallet';
+  status.hidden = view !== 'wallet' || !status.textContent;
   form.hidden = !swapping;
   const addressNote = element('wallet-swap-account');
   addressNote.hidden = !account;
@@ -195,7 +203,7 @@ function renderView() {
   receive.setAttribute('aria-busy', String(waitingForQuote));
   submit.textContent = {
     entry: pending ? 'Connecting…' : waitingForQuote ? 'Getting quote…' : !amountInput.value.trim() ? 'Enter amount' : account ? 'Get quote' : 'Connect wallet',
-    review: 'Swap',
+    review: 'Buy WBTC',
     signing: 'Approve in your wallet…',
     submitting: 'Confirming swap…',
     done: 'Done',
@@ -412,7 +420,8 @@ observeSolanaWallets((providers) => {
   renderWallets();
 });
 trigger.hidden = false;
-swapTrigger.hidden = false;
+depositTrigger.hidden = false;
+element('funding-actions').hidden = false;
 function openDialog(initialView, source) {
   dialogOpen++;
   dialogTrigger = source;
@@ -424,7 +433,8 @@ function openDialog(initialView, source) {
   if (initialView === 'swap') openSwap();
 }
 trigger.addEventListener('click', () => openDialog('wallet', trigger));
-swapTrigger.addEventListener('click', () => openDialog('swap', swapTrigger));
+depositTrigger.addEventListener('click', () => openDialog('deposit', depositTrigger));
+element('deposit-continue-practice').addEventListener('click', () => dialog.close());
 closeButton.addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => {
   if (event.target !== dialog) return;

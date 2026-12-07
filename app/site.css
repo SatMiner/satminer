@@ -77,9 +77,10 @@ h1, h2 { font-family: var(--display); font-weight: 600; letter-spacing: -.035em;
 .hero h1 { font-size: clamp(44px, 5.2vw, 78px); line-height: .98; }
 .hero-intro { color: var(--muted); font-size: 17px; max-width: 405px; margin: 24px 0 28px; }
 .hero-actions { display: flex; align-items: center; gap: 25px; }
-.mode-note { margin: 17px 0 0; font-size: 13px; color: var(--muted); }
-.mode-note a { margin-left: 5px; text-underline-offset: 3px; }
-.mode-note a:hover { color: var(--text); }
+.mode-note { max-width: 405px; margin: 22px 0 0; padding-left: 12px; border-left: 2px solid var(--accent); font-size: 13px; color: var(--muted); }
+.mode-note a { color: var(--text); font-weight: 650; text-underline-offset: 3px; }
+.mode-note a:hover { color: var(--accent); }
+.mode-note p { margin: 4px 0 0; }
 .hero-rig {
   width: 100%; height: auto;
   mask-image: linear-gradient(to right, transparent, #000 22% 79%, transparent),
