@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111416">
+  <meta name="description" content="Independently recompute the outcome and return recorded in a SatMiner practice receipt.">
+  <title>SatMiner: Verify a receipt</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/verify.css">
+  <script type="module" src="/js/verify.mjs"></script>
+</head>
+<body class="verify-page">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="24" height="30">SatMiner<span>.</span></a>
+      <div class="header-actions">
+        <a class="button button-outline" href="https://github.com/SatMiner/satminer">GitHub</a>
+        <a class="button button-primary" href="/mine">Open console</a>
+      </div>
+    </div>
+  </header>
+  <main class="container verify-main" id="main">
+    <header class="verify-intro">
+      <h1>Verify a receipt</h1>
+      <p>Recompute the recorded layer result and WBTC return in your browser. Find the inputs under Receipts in the console.</p>
+    </header>
+    <div class="verify-grid">
+      <section class="verify-tool" aria-labelledby="tool-title">
+        <header class="verify-tool-title"><h2 id="tool-title">Receipt inputs</h2><button type="button" class="button button-outline" id="load-example">Load example</button></header>
+        <form id="verify-form">
+          <div class="verify-fields">
+            <label>Round ID<input name="round" type="text" inputmode="numeric" maxlength="20" spellcheck="false" required></label>
+            <label>Layer<input name="layer" type="number" min="-1" max="115" step="1" placeholder="0–115" required></label>
+            <label class="verify-wide">Layer input (hex)<input name="input" type="text" maxlength="66" spellcheck="false" autocomplete="off" placeholder="64 hexadecimal characters" aria-describedby="input-note"><small id="input-note">For a refund before drilling began, use layer −1 and leave the input blank.</small></label>
+            <label>Stake (WBTC)<input name="stake" type="text" inputmode="decimal" maxlength="32" placeholder="0.0001" required></label>
+            <label>Returned (WBTC)<input name="returned" type="text" inputmode="decimal" maxlength="32" placeholder="0.00016169" required></label>
+            <label>Recorded outcome<select name="outcome" required><option value="">Select an outcome</option><option value="extracted">Extracted</option><option value="capped">Auto-extracted</option><option value="collapsed">Collapsed</option><option value="void">Refunded</option></select></label>
+            <label>Recorded multiplier<input name="multiplier" type="text" inputmode="decimal" maxlength="10" placeholder="Optional"></label>
+          </div>
+          <button type="submit" class="button button-primary" id="check-receipt">Verify receipt</button>
+        </form>
+        <div class="verify-result" id="verify-result" data-state="ready" role="status" aria-atomic="true">
+          <strong id="verify-status">Ready to verify</strong>
+          <p id="verify-detail">Load the example or enter a receipt from your practice round.</p>
+          <dl class="verify-result-values" id="verify-result-values" hidden>
+            <div><dt>Layer result</dt><dd id="verified-layer"></dd></div>
+            <div><dt>Expected return</dt><dd id="verified-return"></dd></div>
+            <div class="verify-digest"><dt>SHA-256 digest</dt><dd><code id="verified-digest"></code></dd></div>
+          </dl>
+        </div>
+      </section>
+      <aside class="verify-evidence" aria-labelledby="evidence-title">
+        <h2 id="evidence-title">What can you check?</h2>
+        <section>
+          <h3>Layer result</h3>
+          <p>SHA-256 combines the practice domain, the recorded 32-byte input, the round ID and the layer number. The digest determines whether the layer survives.</p>
+        </section>
+        <section>
+          <h3>Return in WBTC</h3>
+          <p>The verifier applies the fixed-point multiplier and rounds down to the smallest WBTC unit. A collapsed position returns zero. A refund returns the stake.</p>
+        </section>
+        <section>
+          <h3>Fairness of the input</h3>
+          <p>The calculation check covers one layer. A live fairness proof would require an independently verifiable record of earlier layers and randomness bound to each round before its outcome.</p>
+          <p>Bitcoin blocks on the homepage are public network data. The practice console uses its own inputs and simulated balances.</p>
+        </section>
+        <a class="verify-source" href="https://github.com/SatMiner/satminer">Read the source on GitHub</a>
+      </aside>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="20" height="25">SatMiner<span>.</span></a>
+      <nav aria-label="Footer navigation"><a href="/">Overview</a><a href="/verify" aria-current="page">Verify</a><a href="https://github.com/SatMiner/satminer">GitHub</a></nav>
+    </div>
+  </footer>
+</body>
+</html>

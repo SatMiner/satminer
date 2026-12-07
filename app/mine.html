@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111416">
+  <meta name="description" content="SatMiner extraction console. Explore WBTC-denominated virtual mining with simulated WBTC.">
+  <title>SatMiner: Mining console</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/mine.css">
+  <link rel="stylesheet" href="/mine-drawer.css">
+  <link rel="stylesheet" href="/mine-activity.css">
+  <script type="module" src="/js/mine.mjs"></script>
+  <script type="module" src="/js/bitcoin-network.mjs"></script>
+</head>
+<body class="console-page">
+  <a class="skip-link" href="#stake-a">Skip to position controls</a>
+  <header class="console-header">
+    <a class="brand" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="28" height="34"><span>SatMiner<span class="brand-period">.</span></span></a>
+    <span class="header-product">Mining console</span>
+    <div class="mode-status" id="mode-status" title="Simulated WBTC">Server practice</div>
+    <div class="header-balance"><span>Balance</span><strong><span id="balance">N/A</span><small>WBTC</small><span class="usd-value" id="usd-balance" data-wbtc-units="100000">(USD unavailable)</span></strong></div>
+    <a class="overview-link" href="/" title="Back to overview" aria-label="Back to SatMiner overview"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10"/></svg><span>Overview</span></a>
+    <button type="button" class="mobile-details" data-drawer="receipts" title="Console menu" aria-label="Open console details" aria-controls="console-drawer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="7" cy="5" r="1.6"/><circle cx="13" cy="10" r="1.6"/><circle cx="8" cy="15" r="1.6"/></svg></button>
+  </header>
+
+  <div class="console-workspace">
+    <nav class="tool-rail" aria-label="Console details">
+      <button type="button" data-drawer="receipts" title="Position receipts" aria-label="Open position receipts" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Receipts</span></button>
+      <button type="button" data-drawer="treasury" title="Practice treasury" aria-label="Open practice treasury" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM7 7V4h10v3M4 12h16m-10 0v3h4v-3"/></svg><span>Treasury</span></button>
+      <button type="button" data-drawer="verify" title="Verification and risk" aria-label="Open verification and risk" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM8 12l3 3 5-6"/></svg><span>Verify</span></button>
+      <button type="button" data-drawer="network" title="Bitcoin network" aria-label="Open Bitcoin network data" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9M8 5.2l8 4.6"/></svg><span>Bitcoin</span></button>
+      <span class="rail-spacer"></span>
+      <button type="button" data-drawer="settings" title="Practice settings" aria-label="Open practice settings" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v4m0 8v4M4 12h4m8 0h4M6.5 6.5l2.8 2.8m5.4 5.4 2.8 2.8M6.5 17.5l2.8-2.8m5.4-5.4 2.8-2.8"/><circle cx="12" cy="12" r="4"/></svg><span>Settings</span></button>
+    </nav>
+
+    <main class="rig-workspace" id="drill-panel" data-phase="idle" aria-labelledby="rig-title">
+      <h1 class="sr-only" id="rig-title">SatMiner mining console</h1>
+      <div id="scene-host" class="scene-host" aria-hidden="true">
+        <canvas id="mining-canvas"></canvas>
+        <div id="scene-fallback" class="scene-fallback"><svg viewBox="0 0 180 560" aria-hidden="true"><defs><linearGradient id="steel" x1="0" x2="1"><stop stop-color="#30383e"/><stop offset=".34" stop-color="#b9c0bd"/><stop offset=".55" stop-color="#5e696b"/><stop offset="1" stop-color="#242b30"/></linearGradient><linearGradient id="housing" x1="0" x2="1"><stop stop-color="#9d520f"/><stop offset=".34" stop-color="#f7931a"/><stop offset="1" stop-color="#a34c09"/></linearGradient></defs><path d="M80 0h20v192H80z" fill="url(#steel)"/><rect x="47" y="182" width="86" height="108" rx="9" fill="url(#housing)"/><path d="M59 189v94m63-94v94" stroke="#ffc67b" opacity=".3"/><rect x="66" y="207" width="48" height="51" rx="3" fill="#181c1e"/><path d="M85 214v36m9-36v36m-15-32h16c12 0 12 14 0 14H79m0 0h17c13 0 13 15 0 15H79" stroke="#f7931a" stroke-width="3" fill="none"/><path d="M56 294h68l-11 31H67z" fill="url(#steel)"/><path d="M73 324h34v144l-17 41-17-41z" fill="url(#steel)"/><g fill="url(#steel)" stroke="#14191c" stroke-width="2"><path d="m62 325 56 21v22l-56-21z"/><path d="m60 360 60 22v22l-60-22z"/><path d="m63 396 54 21v22l-54-21z"/><path d="m68 432 44 19v21l-44-19z"/><path d="m75 468 31 14-16 29z"/></g><path d="m81 507 9 16 9-16" fill="#f7931a"/></svg></div>
+        <div class="scene-grain"></div>
+      </div>
+
+      <div class="workspace-topline">
+        <div class="rig-switcher" role="group" aria-label="Select position to inspect">
+          <button type="button" class="rig-tab" id="rig-a" data-rig="A" aria-pressed="true"><span class="rig-tab-info"><span class="rig-tab-label">Position A</span><span id="rig-a-status">Ready</span></span></button>
+          <button type="button" class="rig-tab" id="rig-b" data-rig="B" aria-pressed="false"><span class="rig-tab-info"><span class="rig-tab-label">Position B</span><span id="rig-b-status">Ready</span></span></button>
+        </div>
+        <div class="round-indicator"><span class="round-label" id="round-label">Round</span><span class="round-state" id="round-state">Ready to commit</span><span id="round-countdown" class="round-countdown"></span></div>
+      </div>
+
+      <div class="depth-rail" aria-hidden="true"><span class="depth-marker" id="depth-marker"></span><span>00<i></i></span><span>25<i></i></span><span>50<i></i></span><span>75<i></i></span><span>100<i></i></span><em>Relative depth</em></div>
+      <aside class="stage-miners" id="stage-miners" aria-labelledby="stage-miners-title">
+        <header><h2 id="stage-miners-title">Live miners</h2><span id="stage-miners-count">Practice</span></header>
+        <p id="stage-miners-status">Connecting…</p>
+        <ul id="stage-miners-list"></ul>
+        <button type="button" data-drawer="miners">View activity</button>
+      </aside>
+      <section class="instrument-readout" aria-label="Selected position">
+        <span class="metric-kicker" id="multiplier-kicker">Round multiplier</span>
+        <div class="main-multiplier" id="multiplier" data-integer-digits="1">1.00<span>×</span></div>
+        <p class="scene-status" id="scene-status">Connecting to practice server…</p>
+        <button class="ledger-retry" type="button" id="ledger-retry" hidden>Reconnect</button>
+        <div class="readout-receipt" id="readout-receipt" hidden>
+          <span id="outcome-text"></span>
+        </div>
+        <div class="position-readout"><div><span>Committed</span><strong><span id="committed">0</span><small>WBTC</small><span class="usd-value" id="usd-committed" data-wbtc-units="0">(USD unavailable)</span></strong></div><div><span id="payout-label">Extraction value</span><strong class="payout-value"><span id="payout">0</span><small>WBTC</small><span class="usd-value" id="usd-payout" data-wbtc-units="0">(USD unavailable)</span></strong></div></div>
+        <div class="cap-readout"><span id="readout-cap-label">Extraction cap</span><strong id="active-cap">10.00<small>×</small></strong></div>
+      </section>
+      <div class="scene-footline">
+        <div class="scene-context">
+          <button id="miners-toggle" class="miners-toggle" type="button" data-drawer="miners" aria-label="Live miners" aria-controls="console-drawer" title="Live miners">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true"><path d="m3 7 2 2m0 6-2 2m17-10-2 2m0 6 2 2M8 8l4-2.3L16 8v8l-4 2.3L8 16zm0 0 4 2.3L16 8m-4 2.3v8"/></svg><span>Miners</span><b id="miners-toggle-count" hidden></b>
+          </button>
+          <button id="outcome-receipt" type="button" data-drawer="receipts" hidden>Receipt</button>
+        </div><span id="depth-label"></span>
+        <button type="button" class="sound-toggle" id="sound-toggle" aria-label="Mining sound" aria-pressed="false" title="Turn mining sound on">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4z"/><path class="sound-waves" d="M15 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/><path class="sound-mute" d="m16 10 5 4m0-4-5 4"/>
+          </svg><span id="sound-state">Sound off</span>
+        </button>
+        <button type="button" class="scene-bitcoin-network" id="bitcoin-mini" data-drawer="network" aria-label="View Bitcoin mainnet network data">Bitcoin network</button>
+      </div>
+    </main>
+  </div>
+
+  <footer class="control-dock dual-dock">
+    <div class="dock-content">
+      <div class="dock-toolbar"><h2 class="dock-caption">Positions</h2><div class="batch-controls"><div class="batch-figures"><div><span id="batch-total-label">Total stake</span><strong id="batch-total">0.00002</strong><small>WBTC</small><span class="usd-value" id="usd-batch-total" data-wbtc-units="2000">(USD unavailable)</span></div><div><span id="batch-return-label">Max return</span><strong id="batch-liability">N/A</strong><small>WBTC</small><span class="usd-value" id="usd-batch-liability" data-wbtc-units="0">(USD unavailable)</span></div></div><button type="button" id="commit-both" disabled aria-describedby="batch-help">Commit both</button></div></div>
+      <p class="sr-only" id="batch-help">Both positions are checked together. Combined funds and maximum payouts must fit the available balance and reserve before either commitment is accepted.</p>
+      <div class="position-forms">
+        <section class="position-card" data-position-card="A" aria-labelledby="position-title-a">
+          <div class="position-card-header"><h2 id="position-title-a"><span class="position-name">Position</span><span class="position-index">A</span></h2><div class="position-card-summary"><span class="position-state" id="position-state-a">Ready</span><span id="return-value-a" class="position-card-value"><strong id="position-value-a">N/A</strong><small>WBTC</small><span class="usd-value" id="usd-position-a" data-wbtc-units="0">(USD unavailable)</span></span></div></div>
+          <form id="commit-form-a" class="position-form" novalidate>
+            <div class="amount-control"><label for="stake-a">Amount <span>WBTC</span></label><div class="amount-field"><input id="stake-a" name="stake-a" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00001" aria-describedby="position-error-a practice-disclosure"><button type="button" id="maximum-a" aria-label="Use maximum amount for position A">Max</button></div><span class="usd-value" id="usd-stake-a" data-wbtc-units="1000">(USD unavailable)</span></div>
+            <div class="cap-control"><label for="cap-a">Auto-extract cap</label><select id="cap-a" name="cap-a" aria-label="Automatic extraction cap for position A" aria-describedby="cap-help-a cap-executable-a"><option value="2">2×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="25">25×</option><option value="100">100×</option></select></div>
+            <div class="action-control"><button type="submit" class="commit-button" id="commit-a" disabled><span>Commit A</span></button><button type="button" class="extract-button" id="extract-a" aria-describedby="return-value-a" hidden>Extract A</button></div>
+          </form>
+          <div class="cap-executable"><span id="cap-display-label-a">Executes at</span><strong id="cap-executable-a" aria-live="polite">N/A</strong></div>
+          <p class="sr-only" id="cap-help-a">The cap rounds up to the next layer.</p>
+          <p class="position-error" id="position-error-a" role="alert" hidden></p>
+        </section>
+        <section class="position-card" data-position-card="B" aria-labelledby="position-title-b">
+          <div class="position-card-header"><h2 id="position-title-b"><span class="position-name">Position</span><span class="position-index">B</span></h2><div class="position-card-summary"><span class="position-state" id="position-state-b">Ready</span><span id="return-value-b" class="position-card-value"><strong id="position-value-b">N/A</strong><small>WBTC</small><span class="usd-value" id="usd-position-b" data-wbtc-units="0">(USD unavailable)</span></span></div></div>
+          <form id="commit-form-b" class="position-form" novalidate>
+            <div class="amount-control"><label for="stake-b">Amount <span>WBTC</span></label><div class="amount-field"><input id="stake-b" name="stake-b" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00001" aria-describedby="position-error-b practice-disclosure"><button type="button" id="maximum-b" aria-label="Use maximum amount for position B">Max</button></div><span class="usd-value" id="usd-stake-b" data-wbtc-units="1000">(USD unavailable)</span></div>
+            <div class="cap-control"><label for="cap-b">Auto-extract cap</label><select id="cap-b" name="cap-b" aria-label="Automatic extraction cap for position B" aria-describedby="cap-help-b cap-executable-b"><option value="2">2×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="25">25×</option><option value="100">100×</option></select></div>
+            <div class="action-control"><button type="submit" class="commit-button" id="commit-b" disabled><span>Commit B</span></button><button type="button" class="extract-button" id="extract-b" aria-describedby="return-value-b" hidden>Extract B</button></div>
+          </form>
+          <div class="cap-executable"><span id="cap-display-label-b">Executes at</span><strong id="cap-executable-b" aria-live="polite">N/A</strong></div>
+          <p class="sr-only" id="cap-help-b">The cap rounds up to the next layer.</p>
+          <p class="position-error" id="position-error-b" role="alert" hidden></p>
+        </section>
+      </div>
+      <div class="dock-footnote"><p id="practice-disclosure"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4m0-7v1"/></svg>Simulated WBTC. No real funds move.</p><button type="button" data-drawer="verify">Risk & mechanics<span aria-hidden="true">↗</span></button></div>
+      <p class="form-error" id="form-error" role="alert" hidden></p>
+    </div>
+  </footer>
+
+  <aside id="console-drawer" class="console-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div class="drawer-shade" aria-hidden="true"></div>
+    <div class="drawer-card">
+      <div class="drawer-header"><h2 id="drawer-title">Console details</h2><button type="button" id="drawer-close" aria-label="Close console details"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div>
+      <div id="drawer-round" class="drawer-round" hidden>
+        <span id="drawer-active-note"></span>
+        <button type="button" id="drawer-return">Return to round</button>
+      </div>
+      <div class="drawer-tabs" role="tablist" aria-label="Console detail sections">
+        <button type="button" id="tab-miners" data-panel="miners" role="tab" aria-selected="false" aria-controls="panel-miners" tabindex="-1">Miners</button>
+        <button type="button" id="tab-receipts" data-panel="receipts" role="tab" aria-selected="true" aria-controls="panel-receipts">Receipts</button>
+        <button type="button" id="tab-treasury" data-panel="treasury" role="tab" aria-selected="false" aria-controls="panel-treasury" tabindex="-1">Treasury</button>
+        <button type="button" id="tab-verify" data-panel="verify" role="tab" aria-selected="false" aria-controls="panel-verify" tabindex="-1">Verify</button>
+        <button type="button" id="tab-network" data-panel="network" role="tab" aria-selected="false" aria-controls="panel-network" tabindex="-1">Bitcoin</button>
+        <button type="button" id="tab-settings" data-panel="settings" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1">Settings</button>
+      </div>
+      <section data-panel-content="miners" id="panel-miners" class="drawer-section miners-panel" role="tabpanel" aria-labelledby="tab-miners" tabindex="0" hidden>
+        <div class="drawer-section-heading"><h3>Other practice sessions</h3><span class="evidence-badge" data-evidence="practice">Practice</span></div>
+        <p class="drawer-intro">Anonymous activity reported by other consoles on this server.</p>
+        <div class="miners-list-heading"><h4>Drilling now</h4><span id="miners-active-count" hidden></span></div>
+        <p class="miners-empty" id="miners-active-empty">Connecting…</p>
+        <ul class="miners-list" id="miners-active"></ul>
+        <div class="miners-list-heading"><h4>Recent outcomes</h4></div>
+        <p class="miners-empty" id="miners-recent-empty">No recent outcomes.</p>
+        <ul class="miners-list" id="miners-recent"></ul>
+      </section>
+      <section data-panel-content="receipts" id="panel-receipts" class="drawer-section" role="tabpanel" aria-labelledby="tab-receipts" tabindex="0">
+        <div class="drawer-section-heading"><h3>Position receipts</h3><span class="evidence-badge" data-evidence="practice" id="receipts-mode">Server practice</span></div>
+        <p class="drawer-intro" id="receipts-intro">The server records each completed practice position and updates your simulated balance.</p>
+        <section id="round-activity" class="round-activity" aria-labelledby="round-activity-title" hidden>
+          <h4 id="round-activity-title">Round activity</h4>
+          <ol id="round-activity-list" aria-label="Round milestones"></ol>
+        </section>
+        <div class="table-wrap">
+          <table role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Round / position</th><th scope="col" role="columnheader">Committed</th><th scope="col" role="columnheader">Multiplier</th><th scope="col" role="columnheader">Returned</th><th scope="col" role="columnheader">Status</th></tr></thead>
+            <tbody id="history-body" role="rowgroup"></tbody>
+          </table>
+          <div class="history-empty" id="history-empty"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 4h14v24l-3-2-4 2-4-2-3 2zM12 11h8M12 16h8"/></svg><h4>No settled positions</h4><p>Settle a position to view its receipt and check its recorded outcome.</p></div>
+        </div>
+      </section>
+      <section data-panel-content="treasury" id="panel-treasury" class="drawer-section" role="tabpanel" aria-labelledby="tab-treasury" tabindex="0" hidden><div class="drawer-section-heading"><h3>Practice treasury</h3><span class="evidence-badge" data-evidence="practice" id="treasury-mode">Server practice</span></div><p class="drawer-intro" id="treasury-intro">All server practice sessions draw from this shared, simulated reserve.</p><dl class="treasury-readout"><div><dt>Reserve balance</dt><dd><span id="reserve">N/A</span><small>WBTC</small><span class="usd-value" id="usd-reserve" data-wbtc-units="5000000">(USD unavailable)</span></dd></div><div><dt>Reserved maximum payouts</dt><dd><span id="liability">N/A</span><small>WBTC</small><span class="usd-value" id="usd-liability" data-wbtc-units="0">(USD unavailable)</span></dd></div><div><dt>Available capacity</dt><dd><span id="available-capacity">N/A</span><small>WBTC</small><span class="usd-value" id="usd-capacity" data-wbtc-units="5000000">(USD unavailable)</span></dd></div></dl><p class="detail-note">Before accepting a stake, the ledger sets aside its maximum possible payout. Extraction and settlement use the practice ledger directly.</p></section>
+      <section data-panel-content="verify" id="panel-verify" class="drawer-section" role="tabpanel" aria-labelledby="tab-verify" tabindex="0" hidden><div class="drawer-section-heading"><h3>Mechanics & verification</h3><span class="evidence-badge" data-evidence="blocked">Live unavailable</span></div><div class="verification-status"><i></i><strong id="release-status">Live mode is blocked pending a verified SatMiner deployment.</strong></div><div class="detail-copy"><h4>What virtual mining means</h4><p>You commit an amount and choose when to extract as the multiplier rises. The cap rounds up to the next valid layer. A collapse loses the full commitment of any open position. Practice rounds create no new BTC.</p><h4>How practice computes the outcome</h4><p id="mechanics-input">The server uses server-defined round calculations and generates the random inputs. Receipt checks cover the recorded final input and payout.</p><details class="asset-identity"><summary>Configured asset · Portal WBTC</summary><dl><div><dt>Network</dt><dd>Solana mainnet</dd></div><div><dt>Required decimals</dt><dd>8</dd></div><div><dt>Required mint</dt><dd><code id="wbtc-asset-mint">3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh</code></dd></div></dl><p>This is the configured asset identity. It does not verify a live SatMiner deployment or an account balance.</p><button type="button" id="copy-wbtc-mint">Copy mint address</button><span id="asset-copy-status" role="status" aria-live="polite"></span><p id="usd-price-status" role="status">USD estimate unavailable.</p></details><h4>Live release requirements</h4><p>Real WBTC commitments and payouts remain disabled until the exact asset, programs, reserve rules and settlement receipts have been independently verified. Practice requires no signing or spending.</p><a href="/#protocol">Read the protocol overview <span aria-hidden="true">↗</span></a></div></section>
+      <section data-panel-content="network" id="panel-network" class="drawer-section network-panel" role="tabpanel" aria-labelledby="tab-network" tabindex="0" hidden>
+        <div class="drawer-section-heading"><h3>Bitcoin mainnet</h3><span class="evidence-badge" data-evidence="bitcoin">Public network data</span></div>
+        <p class="drawer-intro">Public block and fee data from Bitcoin mainnet, separate from SatMiner practice rounds.</p>
+        <div class="network-toolbar"><span class="network-connection"><i aria-hidden="true"></i><span id="bitcoin-network-status" aria-live="polite">Not loaded</span></span><button type="button" id="bitcoin-refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.3 5.2A4.9 4.9 0 1 0 13 9M12.3 2v3.6H8.8"/></svg>Refresh</button></div>
+        <p class="network-error" id="bitcoin-error" role="alert" hidden></p>
+        <div class="bitcoin-height-block"><span>Latest confirmed block</span><strong id="bitcoin-height">N/A</strong><time id="bitcoin-time">N/A</time></div>
+        <dl class="network-metrics"><div><dt>Transactions in block</dt><dd id="bitcoin-count">N/A</dd></div><div><dt>Next block estimate</dt><dd><span id="bitcoin-fee">N/A</span><small>sat/vB</small></dd></div></dl>
+        <div class="network-list-heading"><h4>Recent blocks</h4><span>Latest 5</span></div>
+        <ol class="network-list block-list" id="bitcoin-blocks"><li class="network-empty">Block data has not loaded yet.</li></ol>
+        <div class="network-list-heading"><h4>Transactions in latest block</h4><span>5 transaction IDs</span></div>
+        <ol class="network-list transaction-list" id="bitcoin-transactions"><li class="network-empty">Transaction data has not loaded yet.</li></ol>
+        <div class="network-update-line"><a id="bitcoin-source" href="https://mempool.space" target="_blank" rel="noopener noreferrer">Source: mempool.space</a><span id="bitcoin-observed-age">Not observed yet</span><span>Last updated</span><time id="bitcoin-updated">N/A</time></div>
+        <p class="network-disclaimer">Read-only public network data. No wallet connection, signing or Bitcoin mining is performed here.</p>
+      </section>
+      <section data-panel-content="settings" id="panel-settings" class="drawer-section" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden><div class="drawer-section-heading"><h3>Practice settings</h3><span class="evidence-badge" data-evidence="practice" id="settings-mode">Server practice</span></div><p class="drawer-intro" id="settings-intro">This browser reconnects to the same server practice session. Resetting starts a fresh simulated balance and clears your session receipts.</p><button type="button" class="reset-button" id="reset-practice" disabled>Reset practice<span aria-hidden="true">↻</span></button><p class="position-error" id="reset-error" role="alert" hidden></p><p class="detail-note">Initial balance: 0.001 practice WBTC <span class="usd-value" id="usd-initial-balance" data-wbtc-units="100000">(USD unavailable)</span>.<span id="local-reserve" hidden><br>Initial reserve: 0.05 practice WBTC <span class="usd-value" id="usd-initial-reserve" data-wbtc-units="5000000">(USD unavailable)</span>.</span></p><div class="detail-copy"><a id="practice-mode-link" href="/mine?mode=local">Open local practice</a><h4>Keyboard controls</h4><p><kbd>Space</kbd> extracts your selected active position. You can also use the always-visible Extract button. Input fields keep normal keyboard behavior.</p><h4>Reduced motion</h4><p>The console follows your device's reduced-motion preference.</p></div></section>
+    </div>
+  </aside>
+  <div class="sr-only" role="status" aria-live="polite" id="announcer"></div>
+</body>
+</html>

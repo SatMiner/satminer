@@ -1,0 +1,423 @@
+@font-face {
+  font-family: Geist;
+  src: url('/fonts/geist-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Geist Mono;
+  src: url('/fonts/geist-mono-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --background: #111416;
+  --panel: #191d20;
+  --line: #33393e;
+  --text: #f3efe5;
+  --muted: #abb0b2;
+  --accent: #f7931a;
+  --mono: 'Geist Mono', monospace;
+  --display: Geist, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 400 16px/1.55 Geist, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+img { display: block; max-width: 100%; }
+a { color: inherit; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.container { width: min(1184px, calc(100% - 88px)); margin-inline: auto; }
+.sr-only, .skip:not(:focus) {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.skip:focus { position: fixed; top: 8px; left: 8px; z-index: 8; background: var(--panel); padding: 10px 16px; }
+.site-header { position: relative; z-index: 3; border-bottom: 1px solid var(--line); }
+.header-inner, .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.header-inner { min-height: 76px; }
+.wordmark {
+  display: inline-flex; align-items: center; gap: 9px; flex: none;
+  font: 600 26px/1 var(--display); letter-spacing: -.035em; text-decoration: none;
+}
+.wordmark span { color: var(--accent); margin-left: -9px; }
+.header-inner nav, .footer-inner nav { display: flex; align-items: center; gap: clamp(20px, 3vw, 40px); }
+.header-inner nav a, .footer-inner nav a, .plain-link {
+  font-size: 14px; font-weight: 530; text-decoration: none; color: var(--muted);
+}
+.header-inner nav a:hover, .footer-inner nav a:hover, .plain-link:hover { color: var(--text); }
+.header-actions { display: flex; gap: 8px; align-items: center; }
+.button {
+  display: inline-flex; justify-content: center; align-items: center; gap: 18px; min-height: 46px;
+  border: 1px solid transparent; border-radius: 7px; padding: 10px 14px;
+  font-weight: 660; font-size: 14px; text-decoration: none; white-space: nowrap;
+  transition: background-color 140ms, border-color 140ms;
+}
+.button-outline { border-color: #50565b; }
+.button-outline:hover { border-color: #7a8287; background: #24292d; }
+.button-primary { min-height: 54px; padding-inline: 18px; color: #15110b; background: var(--accent); }
+.button-primary:hover { background: #ffac43; }
+.button span { font-size: 17px; line-height: 1; font-weight: 500; }
+.nav-toggle { display: none; }
+.hero { border-bottom: 1px solid var(--line); }
+.hero-layout {
+  display: grid; grid-template-columns: 1fr 1fr; align-items: center;
+  min-height: clamp(500px, 63vw, 640px); gap: 36px; padding-block: 44px;
+}
+.hero-copy { position: relative; z-index: 1; }
+.hero-category { color: #d4d3cd; font-weight: 530; font-size: 14px; margin: 0 0 20px; }
+h1, h2 { font-family: var(--display); font-weight: 600; letter-spacing: -.035em; margin: 0; }
+.hero h1 { font-size: clamp(48px, 5.6vw, 82px); line-height: .98; }
+.hero-intro { color: var(--muted); font-size: 17px; max-width: 405px; margin: 24px 0 28px; }
+.hero-actions { display: flex; align-items: center; gap: 25px; }
+.mode-note { margin: 17px 0 0; font-size: 13px; color: var(--muted); }
+.mode-note a { margin-left: 5px; text-underline-offset: 3px; }
+.mode-note a:hover { color: var(--text); }
+.hero-stage {
+  position: relative; min-width: 0; margin: 0; isolation: isolate; overflow: hidden;
+  border-radius: 14px; background: #141a1e;
+}
+.hero-art { position: relative; aspect-ratio: 6 / 5; isolation: isolate; overflow: hidden; }
+.hero-art img, .hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero-canvas { display: block; opacity: 0; transition: opacity 260ms ease-out; }
+.hero-art[data-renderer='webgl'] .hero-canvas { opacity: 1; }
+.hero-art[data-revealed='true']::after {
+  content: ''; position: absolute; inset: -12% -15%; opacity: 0; pointer-events: none;
+  background: linear-gradient(112deg, transparent 36%, #c5ddea24 49%, #e0f2ff13 54%, transparent 66%);
+  mix-blend-mode: screen; animation: drill-light 1250ms cubic-bezier(.23, .55, .45, .99);
+}
+@keyframes drill-light {
+  from { transform: translateX(-60%); opacity: 0; }
+  28%, 63% { opacity: 1; }
+  to { transform: translateX(53%); opacity: 0; }
+}
+.stage-caption {
+  position: absolute; inset: auto 0 0; display: flex; align-items: end; justify-content: space-between; gap: 10px;
+  padding: 36px clamp(12px, 2vw, 24px) clamp(12px, 2vw, 24px); background: linear-gradient(0deg, #101417f2, transparent);
+}
+.stage-reading { display: grid; color: #e0ded5; font: 400 12px/1.4 var(--mono); }
+.stage-reading strong { font: 570 clamp(22px, 4vw, 40px)/1.15 var(--mono); }
+.hero-stage[data-collapsed='true'] .stage-reading strong { color: #ffafa3; }
+.replay-play {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 44px; padding: 5px 12px; border: 1px solid #7d8282; border-radius: 6px;
+  color: var(--text); background: #141719e6; font-size: 13px; font-weight: 580; white-space: nowrap;
+}
+.replay-play[hidden] { display: none; }
+.replay-play:hover { background: #282e30; }
+.play-symbol { width: 11px; height: 11px; flex: none; background: #ffb963; clip-path: polygon(12% 0, 92% 50%, 12% 100%); }
+.replay-play[data-playing='true'] .play-symbol { clip-path: none; background: linear-gradient(to right, transparent 9%, #ffb963 9% 35%, transparent 35% 65%, #ffb963 65% 91%, transparent 91%); }
+.mechanics { display: grid; grid-template-columns: .93fr 1.07fr; align-items: center; gap: 56px; padding-block: 80px 88px; }
+.mechanics h2, .section-heading h2, .questions-section h2 { font-size: clamp(35px, 4.5vw, 62px); line-height: 1.04; }
+.mechanics-copy > p { max-width: 375px; color: var(--muted); margin: 20px 0 0; }
+.round-example caption { text-align: left; font-size: 16px; font-weight: 620; padding-bottom: 16px; color: var(--text); }
+.round-example thead th { color: var(--muted); font-size: 12px; font-weight: 520; }
+.round-example tr > :first-child { width: 18%; }
+.round-example tr > :last-child { width: 29%; text-align: right; }
+.round-example tbody th, .round-example tbody tr > :last-child, .round-example tfoot td { font-family: var(--mono); }
+.round-example tbody td, .round-example tfoot th, .round-example tfoot td { overflow-wrap: normal; }
+.round-example tfoot th, .round-example tfoot td { border: 0; }
+.round-example tfoot td { color: #ffafa3; }
+.compare-section { border-block: 1px solid var(--line); background: #171b1e; padding-block: 76px 70px; }
+.section-heading { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 27px; }
+.section-heading p { max-width: 350px; color: var(--muted); margin: 0; font-size: 14px; }
+.table-wrap { width: 100%; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; font-size: 14px; line-height: 1.45; }
+th, td { vertical-align: top; padding: 17px 16px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+tr > :first-child { width: 22%; padding-left: 0; }
+tr > :last-child { padding-right: 0; }
+thead th { font-weight: 680; }
+thead small { display: inline-block; margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
+tbody th { font-weight: 570; }
+td { color: #c3c8ca; }
+.source-note { margin: 16px 0 0; font-size: 12px; color: var(--muted); }
+.source-note a { text-underline-offset: 3px; }
+.questions-section { display: grid; grid-template-columns: .8fr 1.2fr; gap: 36px; padding-block: 96px; }
+.questions details { border-top: 1px solid var(--line); }
+.questions details:last-child { border-bottom: 1px solid var(--line); }
+.questions summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; list-style: none;
+  min-height: 56px; padding-block: 14px; font-size: 15px; font-weight: 570; cursor: pointer;
+}
+.questions summary::-webkit-details-marker { display: none; }
+.questions summary::after { content: '+'; color: var(--muted); font-size: 21px; font-weight: 400; line-height: 1; }
+.questions details[open] summary::after { content: '−'; color: var(--accent); }
+.questions details > div { padding: 0 16px 19px 0; color: var(--muted); font-size: 14px; }
+.questions details p { margin: 0 0 10px; max-width: 61ch; }
+.questions details p:last-child { margin-bottom: 0; }
+.questions details a { color: var(--text); text-underline-offset: 3px; }
+.mint-box { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.mint-address { font: 12px var(--mono); overflow-wrap: anywhere; }
+.mint-copy { min-height: 38px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 5px 10px; }
+.site-footer { border-top: 1px solid var(--line); }
+.home-verification { border-bottom: 1px solid var(--line); }
+.home-verification-inner { display: grid; grid-template-columns: .9fr 1fr; align-items: center; gap: clamp(16px, 5vw, 62px); padding-block: clamp(38px, 7vw, 82px); }
+.home-verification h2 { font-size: clamp(32px, 4.4vw, 57px); line-height: 1.07; }
+.home-verification p { margin: 0 0 17px; max-width: 47ch; color: var(--muted); }
+.home-verification-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.home-verification-links a { min-height: 44px; }
+.home-verification-links .plain-link { display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 4px; }
+.footer-inner { min-height: 90px; }
+.footer-inner .wordmark { font-size: 21px; }
+.toast { display: none; position: fixed; z-index: 5; bottom: 18px; right: 18px; max-width: calc(100% - 36px); padding: 12px 16px; background: #252b2e; border: 1px solid #515b5f; border-radius: 7px; font-size: 14px; }
+.toast.visible { display: block; }
+@media (max-width: 960px) {
+  .container { width: calc(100% - 56px); }
+  .hero-layout { gap: 24px; }
+  .mechanics { gap: 30px; padding-block: 72px; }
+  .questions-section { padding-block: 72px; }
+}
+@media (max-width: 760px) {
+  .home-verification-inner { grid-template-columns: minmax(0, 1fr); }
+  .footer-inner nav { flex-wrap: wrap; }
+  .container { width: calc(100% - 36px); }
+  .header-inner { min-height: 66px; }
+  .header-inner nav {
+    display: none; position: absolute; inset: 100% 0 auto; padding: 8px 18px;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .header-inner nav[data-open='true'] { display: grid; gap: 0; }
+  .header-inner nav a { min-height: 44px; display: flex; align-items: center; }
+  .nav-toggle {
+    display: grid; align-content: center; justify-items: center; gap: 5px;
+    width: 44px; height: 44px; color: var(--text); border: 1px solid var(--line); border-radius: 7px; background: transparent;
+  }
+  .nav-toggle span { height: 1px; width: 16px; background: currentColor; }
+  .nav-toggle[aria-expanded='true'] span:first-child { transform: translateY(3px) rotate(45deg); }
+  .nav-toggle[aria-expanded='true'] span:last-child { transform: translateY(-3px) rotate(-45deg); }
+  .hero-layout { display: block; min-height: 0; padding-block: 38px 20px; }
+  .hero h1 { font-size: clamp(50px, 11vw, 78px); }
+  .hero-intro { font-size: 15px; margin: 18px 0 21px; }
+  .hero-category { margin-bottom: 15px; font-size: 13px; }
+  .hero-stage { max-width: 575px; margin: 26px auto 0; }
+  .mechanics, .questions-section { display: block; padding-block: 56px; }
+  .mechanics-copy > p { max-width: 43ch; margin-top: 13px; font-size: 15px; }
+  .round-example { margin-top: 32px; }
+  .compare-section { padding-block: 48px; }
+  .section-heading { display: block; margin-bottom: 16px; }
+  .section-heading p { margin-top: 10px; }
+  table { font-size: 12px; }
+  th, td { padding: 12px 8px; }
+  tr > :first-child { width: 25%; }
+  thead small { display: block; margin-left: 0; font-size: 10px; }
+  .questions { margin-top: 20px; }
+  .footer-inner { flex-wrap: wrap; padding-block: 17px; gap: 12px; }
+  .footer-inner nav { order: 3; width: 100%; gap: 18px; }
+  .footer-inner nav a { display: flex; align-items: center; min-height: 44px; font-size: 12px; }
+}
+@media (max-width: 390px) {
+  .header-inner { gap: 7px; }
+  .header-inner .wordmark { font-size: 22px; gap: 6px; }
+  .header-inner .wordmark span { margin-left: -6px; }
+  .header-inner .wordmark img { width: 19px; }
+  .header-actions { gap: 6px; }
+  .header-actions .button { gap: 7px; padding-inline: 8px; font-size: 12px; }
+  .header-actions .button span { display: none; }
+  .hero h1 { font-size: clamp(39px, 12vw, 47px); }
+  .hero-actions { gap: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+
+.bitcoin-field {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(48px, 7vw, 96px);
+}
+.bitcoin-field-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 18px 48px;
+  margin-bottom: 24px;
+}
+.bitcoin-field-header h2 {
+  max-width: 15ch;
+  font-size: clamp(35px, 4.5vw, 62px);
+  line-height: 1.04;
+}
+.bitcoin-field-header p { max-width: 36ch; margin: 0; color: var(--muted); font-size: 14px; }
+.bitcoin-field-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  border: 1px solid #4a3d30;
+  border-radius: 8px;
+  background: #1b1c1c;
+}
+.bitcoin-field-instrument { min-width: 0; padding: clamp(16px, 3vw, 30px); }
+.bitcoin-field-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.bitcoin-field-status { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: #ccc4b8; }
+.bitcoin-field-status::before { content: ''; flex: 0 0 7px; height: 7px; border-radius: 50%; background: #8f8275; }
+.bitcoin-field[data-state='live'] .bitcoin-field-status::before { background: #ffb34f; box-shadow: 0 0 9px #f7931a75; }
+.bitcoin-field[data-state='unavailable'] .bitcoin-field-status::before { background: #e7a48f; }
+#bitcoin-field-refresh { min-height: 44px; padding-inline: 12px; border: 1px solid #50463b; border-radius: 5px; background: #25221e; color: var(--text); font-size: 13px; }
+#bitcoin-field-refresh:hover:not(:disabled) { background: #383027; }
+#bitcoin-field-refresh:disabled { opacity: .55; cursor: wait; }
+.bitcoin-cube {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 1.82;
+  min-height: 215px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  border: 1px solid #493929;
+  border-radius: 5px;
+  background: radial-gradient(ellipse at 50% 72%, #252018 0%, #151719 48%, #111212 75%);
+}
+.bitcoin-cube[data-renderer='fallback'],
+.bitcoin-field[data-state='unavailable'] .bitcoin-cube[data-state='idle'] { display: none; }
+#bitcoin-cube-canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; }
+#bitcoin-cube-motion {
+  position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 10px; border: 1px solid #615345; border-radius: 5px;
+  color: #f3efe5; background: #171719ed; font-size: 12px;
+}
+#bitcoin-cube-motion:hover, #bitcoin-cube-motion:focus-visible { background: #2e2720; }
+#bitcoin-cube-motion[hidden] { display: none; }
+.motion-glyph {
+  width: 11px; height: 11px; background: #ffb35b; clip-path: polygon(18% 0, 100% 50%, 18% 100%);
+}
+#bitcoin-cube-motion[aria-pressed='true'] .motion-glyph {
+  clip-path: polygon(0 0, 33% 0, 33% 100%, 0 100%, 0 0, 67% 0, 100% 0, 100% 100%, 67% 100%, 67% 0);
+}
+.bitcoin-field-surface {
+  padding: clamp(9px, 1.2vw, 15px);
+  border: 1px solid #463829;
+  border-radius: 5px;
+  background: radial-gradient(ellipse at 68% 38%, #2a1e10, #141414 71%);
+  box-shadow: inset 0 1px 8px #0b0908;
+}
+.bitcoin-field-strip { position: relative; overflow: hidden; isolation: isolate; }
+.bitcoin-field-scan {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent 0 38%, #ffb66533 49%, #ffe1ad7d 50%, #ffb66528 51%, transparent 64%);
+  mix-blend-mode: screen;
+}
+.bitcoin-field-grid {
+  display: grid;
+  grid-template-columns: repeat(32, minmax(0, 1fr));
+  gap: clamp(2px, .43vw, 5px);
+  min-height: 58px;
+}
+.bitcoin-cube[data-renderer='webgl'] + .bitcoin-field-surface .bitcoin-field-grid { grid-template-columns: repeat(64, minmax(0, 1fr)); gap: clamp(1px, .26vw, 3px); min-height: 0; }
+.hash-bit {
+  aspect-ratio: 1;
+  min-width: 0;
+  border-radius: 17%;
+  background: #2c2a27;
+  box-shadow: inset 0 -1px 0 #1c1b18;
+}
+.hash-bit.is-on {
+  background: #ff9e2c;
+  box-shadow: inset 0 1px 0 #ffc174, inset 0 -2px 0 #9a4d0a, 0 0 7px #ff92275c;
+}
+.hash-bit.is-leading { background: #1c1b1a; box-shadow: inset 0 0 0 1px #6d5033; }
+.bitcoin-field-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 7px;
+  border-top: 1px solid #513f2c;
+  color: #aca094;
+  font: 11px/1.25 var(--mono);
+}
+.bitcoin-field[data-state='loading'] .bitcoin-field-scale,
+.bitcoin-field[data-state='unavailable'] .bitcoin-field-scale { visibility: hidden; }
+.bitcoin-field-readout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px 10px; margin: 18px 0 0; }
+.bitcoin-field-readout[hidden] { display: none; }
+.bitcoin-field-readout dt { font-size: 12px; color: #b8afa3; }
+.bitcoin-field-readout dd { margin: 2px 0 0; font: 550 clamp(15px, 2vw, 22px)/1.15 var(--mono); }
+.bitcoin-field-hash { grid-column: 1 / -1; padding-top: 11px; border-top: 1px solid #3e372e; }
+.bitcoin-field-hash code { display: block; color: #ffc47a; font: 12px/1.4 var(--mono); overflow-wrap: anywhere; user-select: all; }
+.bitcoin-field-archive { min-width: 0; display: flex; flex-direction: column; padding: clamp(16px, 2.7vw, 27px); border-left: 1px solid #4a3d30; }
+.bitcoin-field-archive h3 { margin: 8px 0 16px; font-size: 15px; font-weight: 620; }
+.bitcoin-transaction-feed {
+  min-width: 0; margin: 0 0 16px; padding-bottom: 17px; border-bottom: 1px solid #514032;
+}
+.bitcoin-transaction-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 6px 0 12px; }
+.bitcoin-transaction-header h3 { margin: 0 0 3px; }
+.bitcoin-transaction-toggle {
+  flex: 0 0 auto; min-height: 44px; padding-inline: 9px; border: 1px solid #50463b; border-radius: 5px;
+  background: #211f1c; color: #e2d8c9; font-size: 12px;
+}
+.bitcoin-transaction-toggle:hover { background: #383027; }
+.bitcoin-transaction-status {
+  display: flex; align-items: center; gap: 7px; margin: 0; color: #beb3a5;
+  font-size: 12px; line-height: 1.4;
+}
+.bitcoin-transaction-status::before { content: ''; width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: #928576; }
+.bitcoin-transaction-feed[data-state='live'] .bitcoin-transaction-status::before { background: #ffae57; box-shadow: 0 0 5px #f78e55; }
+.bitcoin-transaction-feed[data-state='unavailable'] .bitcoin-transaction-status::before { background: #e7a48f; }
+.bitcoin-transaction-ruler, .bitcoin-transaction-list a {
+  display: grid; grid-template-columns: minmax(0, 1fr) 64px 50px; gap: 8px;
+  align-items: center; padding: 0 6px;
+}
+.bitcoin-transaction-ruler { min-height: 24px; color: #b0a69a; font-size: 11px; }
+.bitcoin-transaction-ruler[hidden] { display: none; }
+.bitcoin-transaction-ruler :nth-child(n+2), .bitcoin-transaction-list a :nth-child(n+2) { text-align: right; }
+.bitcoin-transaction-list {
+  margin: 0; padding: 0; list-style: none; border-top: 1px solid #3e372e; font: 12px/1.3 var(--mono);
+}
+.bitcoin-transaction-list:empty { border: 0; }
+.bitcoin-transaction-list li { min-width: 0; border-bottom: 1px solid #38332d; }
+.bitcoin-transaction-list a { min-height: 44px; color: #e0d7c9; text-decoration: none; }
+.bitcoin-transaction-list a:hover { background: #25221c; }
+.bitcoin-transaction-list a:focus-visible { outline-offset: -2px; }
+.bitcoin-transaction-hash { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffc080; }
+.bitcoin-transaction-fee { color: #bdb2a4; }
+.bitcoin-transaction-observed { display: block; margin: 8px 0 0 6px; color: #b0a69a; font: 11px/1.3 var(--mono); }
+.bitcoin-transaction-observed[hidden] { display: none; }
+.bitcoin-field-blocks { list-style: none; margin: 0 0 10px; padding: 0; }
+.bitcoin-field-blocks li { border-top: 1px solid #3e372e; }
+.bitcoin-field-blocks button {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(82px, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 8px 7px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.bitcoin-field-blocks button strong { font: 530 13px/1.2 var(--mono); }
+.bitcoin-field-blocks button span { color: #c9bbae; font-size: 12px; text-align: right; }
+.bitcoin-field-blocks button:hover { background: #29241e; }
+.bitcoin-field-blocks button[aria-pressed='true'] { background: #31261a; box-shadow: inset 2px 0 #f7931a; }
+.bitcoin-field-blocks button[aria-pressed='true'] strong { color: #ffc47a; }
+#bitcoin-field-explorer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-block-start: auto;
+  color: #f2c894;
+  font-size: 13px;
+  text-underline-offset: 4px;
+}
+.bitcoin-field-source { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 16px; margin: 10px 0 0; color: var(--muted); font: 11px/1.4 var(--mono); }
+.bitcoin-field-source a { text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .bitcoin-field-header, .bitcoin-field-panel { grid-template-columns: minmax(0, 1fr); }
+  .bitcoin-field-header h2 { max-width: 100%; }
+  .bitcoin-field-archive { border-left: 0; border-top: 1px solid #4a3d30; }
+  .bitcoin-field-archive h3 { margin-top: 0; }
+  .bitcoin-cube[data-renderer='webgl'] + .bitcoin-field-surface .bitcoin-field-grid { grid-template-columns: repeat(32, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .bitcoin-cube { min-height: 260px; }
+  #bitcoin-cube-canvas { height: calc(100% - 48px); }
+  #bitcoin-cube-motion { bottom: 6px; right: 6px; }
+}

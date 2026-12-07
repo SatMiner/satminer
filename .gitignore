@@ -1,0 +1,5 @@
+/.practice-ledger/
+/.vercel/
+/.vercel-static/
+.vercel
+.env*

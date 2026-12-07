@@ -1,0 +1,269 @@
+/* Keep the console controls visible while each detail section scrolls. */
+.drawer-card {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  overflow: hidden;
+}
+
+.drawer-header,
+.drawer-round,
+.drawer-tabs {
+  flex: none;
+}
+
+.drawer-header {
+  gap: 12px;
+  padding-block: 20px;
+}
+
+.drawer-header button {
+  flex: none;
+}
+
+.drawer-tabs button {
+  padding-block: 10px;
+}
+
+.drawer-section {
+  flex: 1;
+  min-height: 0;
+  padding-block: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+}
+
+.drawer-card :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.drawer-tabs button:focus-visible,
+.drawer-section:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -3px;
+}
+
+.drawer-section-heading > .evidence-badge {
+  font: 11px/1.4 var(--sans);
+}
+
+.drawer-card .history-empty h4,
+.drawer-card .detail-copy h4 {
+  font-size: 14px;
+}
+
+.drawer-card .history-empty p,
+.drawer-card .detail-copy a,
+.verification-status strong,
+.treasury-readout dt,
+.reset-button {
+  font-size: 13px;
+}
+
+.verification-status > i {
+  margin-top: 8px;
+}
+
+.treasury-readout small {
+  color: var(--muted);
+}
+
+.drawer-card .treasury-readout .usd-value {
+  font-size: 12px;
+}
+
+.reset-button {
+  min-height: 44px;
+}
+
+.asset-identity > summary,
+.proof-technical > summary {
+  align-content: center;
+  min-height: 44px;
+  color: #e3cba8;
+  font-size: 13px;
+}
+
+#panel-receipts .table-wrap {
+  overflow: visible;
+}
+
+#panel-receipts table:has(#history-body:empty) {
+  display: none;
+}
+
+#panel-receipts table {
+  white-space: normal;
+}
+
+#panel-receipts th,
+#history-body td {
+  border-color: var(--line);
+}
+
+#panel-receipts th {
+  padding: 10px 8px;
+  color: var(--muted);
+  font: 12px/1.4 var(--sans);
+}
+
+#history-body tr[data-receipt] td {
+  padding: 12px 8px;
+  font: 12px/1.45 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.receipt-label {
+  display: none;
+}
+
+#history-body .receipt-value .usd-value {
+  font-size: 11px;
+}
+
+.receipt-proof-row > td {
+  padding: 0 0 12px;
+}
+
+#history-body td button {
+  min-height: 44px;
+  font: 12px/1.4 var(--sans);
+}
+
+#history-body tr[data-receipt] td:last-child button {
+  display: flex;
+  margin-top: 6px;
+}
+
+.receipt-proof {
+  padding: 16px;
+  border-color: var(--line);
+}
+
+.proof-heading {
+  font-size: 15px;
+}
+
+.proof-summary dd {
+  font-size: 12px;
+}
+
+.receipt-proof > .evidence-badge {
+  margin: 12px 0 6px;
+}
+
+.proof-facts {
+  font-size: 11px;
+}
+
+.proof-facts dt {
+  color: var(--muted);
+}
+
+.proof-code {
+  font-size: 11px;
+  word-break: normal;
+}
+
+.proof-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px;
+  font-size: 12px;
+}
+
+.network-toolbar button,
+.network-list-heading > span,
+.network-update-line,
+.network-update-line time,
+.network-disclaimer {
+  font-size: 12px;
+}
+
+.network-update-line {
+  align-items: baseline;
+}
+
+.network-list li > span {
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .drawer-card { width: 100%; }
+  .drawer-header { padding-block: 12px; }
+  .drawer-header h2 { font-size: 24px; }
+  .drawer-section { padding-block: 20px; }
+}
+
+@media (max-width: 520px) {
+  #panel-receipts table,
+  #history-body,
+  #history-body .receipt-proof-row,
+  #history-body .receipt-proof-row > td {
+    display: block;
+    width: 100%;
+  }
+
+  #panel-receipts thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #history-body tr[data-receipt] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "round round" "committed returned" "multiplier status";
+    gap: 10px 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  #history-body tr[data-receipt] > td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  #history-body tr[data-receipt] > td:nth-child(1) { grid-area: round; }
+  #history-body tr[data-receipt] > td:nth-child(2) { grid-area: committed; }
+  #history-body tr[data-receipt] > td:nth-child(3) { grid-area: multiplier; }
+  #history-body tr[data-receipt] > td:nth-child(4) { grid-area: returned; }
+  #history-body tr[data-receipt] > td:nth-child(5) { grid-area: status; }
+
+  .receipt-label {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--muted);
+    font: 12px/1.4 var(--sans);
+  }
+
+  #history-body tr[data-receipt] td:first-child .receipt-label {
+    display: inline;
+    margin-right: 7px;
+  }
+
+  #history-body tr[data-receipt] td:last-child button {
+    display: inline-flex;
+    margin: 0 0 0 6px;
+  }
+
+  .receipt-proof-row > td {
+    padding-block: 8px 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .drawer-tabs button { font-size: 11px; }
+  .drawer-section-heading { flex-wrap: wrap; }
+
+  #history-body tr[data-receipt] td:last-child button {
+    display: flex;
+    margin: 5px 0 0;
+  }
+}

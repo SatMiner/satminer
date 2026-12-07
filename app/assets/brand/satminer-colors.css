@@ -1,0 +1,20 @@
+/* SatMiner brand colors */
+:root {
+  --satminer-orange: #F7931A;
+  --satminer-charcoal: #111416;
+  --satminer-graphite: #191D20;
+  --satminer-basalt: #33393E;
+  --satminer-steel: #ABB0B2;
+  --satminer-chalk: #F3EFE5;
+  --satminer-copper: #A34809;
+
+  /* Oxide palette */
+  --satminer-oxide-garnet: #231915;
+  --satminer-oxide-bronze: #E7A774;
+  --satminer-oxide-sand: #F1E1CB;
+
+  /* Survey palette */
+  --satminer-survey-slate: #152229;
+  --satminer-survey-sage: #B8CBB1;
+  --satminer-survey-fog: #E2E9DD;
+}

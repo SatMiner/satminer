@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111416">
+  <meta name="description" content="SatMiner is a virtual mining and extraction protocol on Solana. Explore two positions in one round with a practice WBTC balance.">
+  <title>SatMiner: Virtual mining on Solana</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/site.css">
+  <script type="module" src="/js/site.mjs"></script>
+  <script type="module" src="/js/bitcoin-field.mjs"></script>
+  <script type="module" src="/js/bitcoin-transactions.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="24" height="30">SatMiner<span>.</span></a>
+      <nav id="site-navigation" aria-label="Main navigation">
+        <a href="#protocol">Mechanics</a><a href="#bitcoin-field">Bitcoin blocks</a><a href="/verify">Verify</a><a href="https://github.com/SatMiner/satminer">GitHub</a>
+      </nav>
+      <div class="header-actions">
+        <a class="button button-outline" href="/mine">Open console <span aria-hidden="true">↗</span></a>
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="site-navigation"><span></span><span></span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-layout">
+        <div class="hero-copy">
+          <p class="hero-category">Virtual mining on Solana</p>
+          <h1 id="hero-title">Choose when<br>to extract.</h1>
+          <p class="hero-intro">Commit WBTC to one or two positions. The multiplier rises as the drill descends. Extract before a collapse to keep your return.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="/mine">Open console <span aria-hidden="true">↗</span></a>
+            <a class="plain-link" href="#protocol">How it works</a>
+          </div>
+          <p class="mode-note">Practice with a simulated balance. <a href="#asset">Portal WBTC details</a></p>
+        </div>
+        <figure class="hero-stage" aria-label="SatMiner drill and round replay">
+          <div class="hero-art" id="hero-drill" aria-hidden="true">
+            <img src="/assets/brand/satminer-rig-poster.png" alt="" fetchpriority="high" width="1080" height="900">
+          </div>
+          <figcaption class="stage-caption">
+            <div class="stage-reading">
+              <span id="hero-stage-depth" hidden>Layer 00</span><strong id="hero-stage-multiplier" hidden>1.00×</strong>
+            </div>
+            <button type="button" id="replay-play" class="replay-play" hidden>
+              <span class="play-symbol" aria-hidden="true"></span><span id="replay-play-label">Watch a round</span>
+            </button>
+            <p id="replay-announcement" class="sr-only" aria-live="polite"></p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="protocol" class="container mechanics" aria-labelledby="positions-title">
+      <div class="mechanics-copy" id="positions">
+        <h2 id="positions-title">Two positions.<br>One collapse.</h2>
+        <p>Choose a stake and an auto-extract cap for each position. Extract A and let B keep drilling. When the shaft collapses, any open position loses its stake.</p>
+      </div>
+      <table class="round-example">
+        <caption>One round with 10,000 sats per position</caption>
+        <thead><tr><th scope="col">Position</th><th scope="col">Exit</th><th scope="col">Returned</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">A</th><td>Extracted at layer 12</td><td>16,169 sats</td></tr>
+          <tr><th scope="row">B</th><td>Collapsed at layer 27</td><td>0 sats</td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row" colspan="2">Net result</th><td>−3,831 sats</td></tr></tfoot>
+      </table>
+    </section>
+
+    <section class="bitcoin-field" id="bitcoin-field" aria-labelledby="bitcoin-field-title" data-state="loading">
+      <div class="container">
+        <header class="bitcoin-field-header">
+          <h2 id="bitcoin-field-title">Inside a Bitcoin block</h2>
+          <p>Pick a Bitcoin block to see its 256-bit hash. Lit cells represent ones. The strip shows the same bits in order, including the leading zeros.</p>
+        </header>
+        <div class="bitcoin-field-panel">
+          <div class="bitcoin-field-instrument">
+            <div class="bitcoin-field-toolbar">
+              <p id="bitcoin-field-status" class="bitcoin-field-status" role="status">Reading Bitcoin mainnet…</p>
+              <button id="bitcoin-field-refresh" type="button" aria-label="Refresh Bitcoin blocks" hidden>Refresh</button>
+            </div>
+            <div class="bitcoin-cube" id="bitcoin-cube" data-renderer="pending" data-state="idle">
+              <canvas id="bitcoin-cube-canvas" aria-hidden="true"></canvas>
+              <button id="bitcoin-cube-motion" type="button" aria-label="Cube motion" aria-pressed="false" hidden>
+                <span class="motion-glyph" aria-hidden="true"></span>Motion
+              </button>
+            </div>
+            <div class="bitcoin-field-surface">
+              <div class="bitcoin-field-strip" aria-hidden="true">
+                <div class="bitcoin-field-grid" id="bitcoin-field-grid"></div>
+                <span class="bitcoin-field-scan" id="bitcoin-field-scan" hidden></span>
+              </div>
+              <div class="bitcoin-field-scale" aria-hidden="true"><span>Bit 0</span><span>Bit 255</span></div>
+            </div>
+            <dl class="bitcoin-field-readout" id="bitcoin-field-readout" hidden>
+              <div><dt>Block height</dt><dd id="bitcoin-field-height"></dd></div>
+              <div><dt>Leading zero bits</dt><dd id="bitcoin-field-zeroes"></dd></div>
+              <div><dt>Transactions</dt><dd id="bitcoin-field-count"></dd></div>
+              <div class="bitcoin-field-hash"><dt>Block hash</dt><dd><code id="bitcoin-field-hash"></code></dd></div>
+            </dl>
+            <p class="sr-only" id="bitcoin-field-selection" aria-live="polite"></p>
+          </div>
+          <aside class="bitcoin-field-archive" aria-label="Bitcoin network activity">
+            <section class="bitcoin-transaction-feed" id="bitcoin-transaction-feed" aria-labelledby="bitcoin-transaction-title" data-state="loading">
+              <div class="bitcoin-transaction-header">
+                <div>
+                  <h3 id="bitcoin-transaction-title">Incoming transactions</h3>
+                  <p class="bitcoin-transaction-status" id="bitcoin-transaction-status" role="status">Loading sample…</p>
+                </div>
+                <button class="bitcoin-transaction-toggle" id="bitcoin-transaction-toggle" type="button" hidden>Pause</button>
+              </div>
+              <div class="bitcoin-transaction-ruler" id="bitcoin-transaction-ruler" aria-hidden="true" hidden>
+                <span>Transaction</span><span>Output sats</span><span>sat/vB</span>
+              </div>
+              <ol id="bitcoin-transaction-list" class="bitcoin-transaction-list" aria-label="Recently seen Bitcoin transactions"></ol>
+              <time class="bitcoin-transaction-observed" id="bitcoin-transaction-observed" hidden></time>
+            </section>
+            <h3 id="bitcoin-field-archive-title">Recent blocks</h3>
+            <ol id="bitcoin-field-blocks" class="bitcoin-field-blocks"></ol>
+            <a href="https://mempool.space" target="_blank" rel="noopener noreferrer" id="bitcoin-field-explorer">Open Bitcoin explorer <span aria-hidden="true">↗</span></a>
+          </aside>
+        </div>
+        <p class="bitcoin-field-source"><a href="https://mempool.space" target="_blank" rel="noopener noreferrer">mempool.space</a><time id="bitcoin-field-observed" hidden></time></p>
+      </div>
+    </section>
+
+    <section id="compare" class="compare-section" aria-labelledby="compare-title">
+      <div class="container">
+        <div class="section-heading">
+          <h2 id="compare-title">SatMiner and ORE</h2>
+          <p>Both use virtual mining. ORE allocates positions on a grid. SatMiner’s proposed WBTC model gives each position a choice of when to extract.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Mechanic</th><th scope="col">ORE</th><th scope="col">SatMiner <small>Proposed live model</small></th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Commitment</th><td>SOL</td><td>Portal WBTC</td></tr>
+              <tr><th scope="row">Your decision</th><td>How much SOL to deploy on each square of a 5 × 5 grid</td><td>When to extract each position</td></tr>
+              <tr><th scope="row">Reward asset</th><td>Newly issued ORE</td><td>WBTC from the treasury</td></tr>
+              <tr><th scope="row">Outcome</th><td>Settlement follows the winning square</td><td>Extract before collapse or lose the position’s commitment</td></tr>
+              <tr><th scope="row">Amount at risk</th><td>ORE deducts mining costs from returned SOL</td><td>Collapse can cost the full commitment</td></tr>
+              <tr><th scope="row">Availability</th><td>Live</td><td>Practice console</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source-note"><a href="https://ore.com/learn/how-mining-works" target="_blank" rel="noopener noreferrer">ORE mining documentation</a> · Reviewed 7 December 2026</p>
+      </div>
+    </section>
+
+    <section id="verification" class="home-verification" aria-labelledby="verification-title">
+      <div class="container home-verification-inner">
+        <h2 id="verification-title">Check the round math.</h2>
+        <div>
+          <p>Every practice receipt records the inputs for checking its result and WBTC return. Run the calculation in your browser or inspect the code.</p>
+          <div class="home-verification-links"><a class="button button-primary" href="/verify">Verify a receipt</a><a class="plain-link" href="https://github.com/SatMiner/satminer">Read the source on GitHub</a></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="questions" class="container questions-section" aria-labelledby="questions-title">
+      <h2 id="questions-title">Before you<br>commit</h2>
+      <div class="questions">
+        <details id="release"><summary>Can I use real WBTC?</summary><div><p>The console currently uses a practice balance. Live commitments and payouts require a verified WBTC program on Solana and a funded treasury.</p><a href="/deployment.json">View release status</a></div></details>
+        <details><summary>What happens at my auto-extract cap?</summary><div><p>If the round survives through your cap, that position extracts automatically. The console shows the exact multiplier it will use before you commit.</p></div></details>
+        <details><summary>What can I lose?</summary><div><p>A collapse can lose the full amount in each open position. Positions that have already extracted keep their result. The proposed model targets a 3.70% house edge before rounding. Practice uses simulated funds.</p></div></details>
+        <details><summary>Does SatMiner mine Bitcoin?</summary><div><p>SatMiner’s drill represents the rising extraction multiplier. Any live payout would come from the WBTC treasury. Rounds create no new BTC.</p></div></details>
+        <details id="asset"><summary>Which WBTC does SatMiner use?</summary><div><p>The planned asset is Portal WBTC on Solana. Pump lists this exact mint as a supported pair asset. Native Bitcoin withdrawals would require a separate conversion service.</p><div class="mint-box"><code class="mint-address">3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh</code><button class="mint-copy" id="copy-mint" type="button">Copy mint</button></div><a href="https://pump.fun/docs/custom-pairs" target="_blank" rel="noopener noreferrer">Check supported pair assets</a></div></details>
+        <details><summary>Where would payouts come from?</summary><div><p>In the proposed live model, the treasury would reserve WBTC for the full capped payout before accepting a stake. Extraction would credit the miner’s balance. Deposits and withdrawals would settle separately on Solana.</p></div></details>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="20" height="25">SatMiner<span>.</span></a>
+      <nav aria-label="Footer navigation"><a href="/verify">Verify</a><a href="https://github.com/SatMiner/satminer">GitHub</a><a href="#compare">Compare ORE</a><a href="#questions">FAQ</a><a href="/brand">Brand kit</a></nav>
+      <a class="button button-outline" href="/mine">Open console <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

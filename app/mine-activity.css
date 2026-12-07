@@ -1,0 +1,89 @@
+.stage-miners {
+  z-index: 2;
+  align-self: center;
+  justify-self: start;
+  grid-area: 2 / 1;
+  display: none;
+  width: min(215px, 43%);
+  margin-left: 56px;
+  padding: 12px;
+  border: 1px solid #525d6399;
+  border-radius: 7px;
+  background: #151b1eea;
+  box-shadow: 0 8px 24px #0003;
+}
+.stage-miners header, .miners-list-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+.stage-miners h2, .miners-list-heading h4 {
+  margin: 0;
+  color: var(--cream);
+  font: 620 13px/1.2 var(--sans);
+}
+.stage-miners header > span, .miners-list-heading > span {
+  color: var(--muted);
+  font: 11px/1.3 var(--sans);
+  white-space: nowrap;
+}
+.stage-miners[data-state=active] header > span { color: #b7d6b0 }
+.stage-miners p { margin: 10px 0 5px; color: var(--muted); font: 11px/1.35 var(--sans) }
+.stage-miners ul, .miners-list { display: grid; gap: 0; margin: 8px 0 0; padding: 0; list-style: none }
+.stage-miners li, .miners-list li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  gap: 7px;
+  align-items: center;
+  min-height: 34px;
+  border-bottom: 1px solid #343d42;
+  color: var(--muted);
+  font: 11px/1.25 var(--sans);
+}
+.stage-miners li { grid-template-columns: minmax(0,1fr) auto }
+.stage-miners li[data-kind=drilling] > span:not(.miner-multiplier) { display: none }
+.stage-miners li:not([data-kind=drilling]) { grid-template-columns:minmax(0,1fr) auto auto }
+.stage-miners li strong, .miners-list li strong { color: var(--cream); font-weight: 550 }
+.miner-multiplier { color: #f5c994; font-family: var(--mono); white-space: nowrap }
+.miners-list li[data-kind=collapsed] > span:not(.miner-multiplier) { color: #e5a99a }
+.miners-list li[data-kind=extracted] > span:not(.miner-multiplier) { color: #b7d6b0 }
+.stage-miners button, .scene-footline .miners-toggle {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--cream);
+  font: 550 11px/1 var(--sans);
+}
+.stage-miners button { padding: 0 }
+.stage-miners button:hover, .scene-footline .miners-toggle:hover { color: #ffc184 }
+.scene-context { display: flex; align-items: center; gap: 3px }
+.scene-footline .miners-toggle { display: flex; align-items: center; gap: 5px; padding: 0 5px; white-space: nowrap }
+.miners-toggle b {
+  min-width: 16px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: #263b31;
+  color: #c3e8b9;
+  text-align: center;
+  font: 10px var(--mono);
+}
+.miners-panel .miners-list-heading { margin-top: 24px }
+.miners-panel .miners-empty { margin: 8px 0 0; color: var(--muted); font: 13px/1.4 var(--sans) }
+.miners-panel .miners-list li { min-height: 41px; font-size: 13px }
+.drawer-tabs { grid-template-columns: repeat(6,minmax(0,1fr)) }
+@media(min-width:1050px) {
+  @container stage (min-height:410px) { .stage-miners { display: block } }
+}
+@media(max-width:700px) {
+  .scene-footline { gap: 5px }
+  .scene-footline .miners-toggle { padding-inline: 0 4px; font-size: 10px }
+  .scene-footline .miners-toggle svg { width: 13px; height: 13px }
+  #outcome-receipt { padding-inline: 4px }
+  .drawer-tabs button { font-size: 11px; padding-inline: 2px }
+}
+@media(max-width:360px) {
+  .scene-footline .sound-toggle { min-width: 44px }
+  .scene-footline .sound-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0) }
+  .scene-footline .scene-bitcoin-network { max-width: 42% }
+}

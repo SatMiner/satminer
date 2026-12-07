@@ -1,0 +1,198 @@
+import { assertU64, payoutFor } from '/lib/amounts.mjs';
+import { canonicalCapFp } from '/lib/round-math.mjs';
+
+const ENDPOINT = '/api/practice/ledger';
+const PENDING_KEY = 'satminer.server-practice.pending.v1';
+const integerFields = new Set(['balance', 'reserve', 'nextRound', 'liability', 'availableCapacity', 'roundId', 'stake', 'requestedCapFp', 'capFp', 'maximumPayout', 'amountDue', 'multiplierFp', 'paid']);
+
+function readInteger(value) {
+  if (typeof value !== 'string' || !/^(?:0|[1-9][0-9]{0,19})$/.test(value)) throw new Error('Invalid practice amount.');
+  return assertU64(BigInt(value));
+}
+
+class LedgerRejection extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function savedAction() {
+  try {
+    const action = JSON.parse(sessionStorage.getItem(PENDING_KEY));
+    if (/^\d{13}\.[a-f0-9-]{36}$/.test(action?.requestId) && Number.isSafeInteger(action.expiresAt) && ['commit', 'extract', 'reset'].includes(action.action)) return action;
+  } catch { /* Storage is optional for practice. */ }
+  return null;
+}
+
+function saveAction(action) {
+  try {
+    if (action) sessionStorage.setItem(PENDING_KEY, JSON.stringify(action));
+    else sessionStorage.removeItem(PENDING_KEY);
+  } catch { /* In-page retries still work without storage. */ }
+}
+
+export class ServerPractice {
+  #pending = savedAction();
+  #reading;
+  #sending = false;
+  #timer;
+  #bootstrapped = false;
+  #offset = 0;
+  #onChange;
+  #onResult;
+
+  constructor(onChange, onResult) {
+    this.snapshot = null;
+    this.status = this.#pending ? 'reconciling' : 'connecting';
+    this.#onChange = onChange;
+    this.#onResult = onResult;
+  }
+
+  get available() { return this.status === 'connected' && !this.#pending; }
+  get canQueue() { return this.available && (!this.snapshot.round || ['queued', 'closed'].includes(this.snapshot.round.phase)); }
+  get pendingAction() { return this.#pending; }
+  get now() { return Date.now() + this.#offset; }
+
+  maximumStake(requestedCapFp) {
+    if (!this.available) return 0n;
+    const cap = canonicalCapFp(requestedCapFp);
+    let low = 0n, high = this.snapshot.balance;
+    while (low < high) {
+      const middle = (low + high + 1n) / 2n;
+      let fits = false;
+      try { fits = payoutFor(middle, cap) <= this.snapshot.availableCapacity + middle; }
+      catch { /* An overflowing payout cannot be accepted. */ }
+      if (fits) low = middle; else high = middle - 1n;
+    }
+    return low;
+  }
+
+  start() {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void this.refresh();
+    });
+    window.addEventListener('online', () => void this.refresh());
+    void this.refresh();
+  }
+
+  send(command) {
+    if (!this.available) return;
+    const expiresAt = Math.round(this.now + (command.action === 'extract' ? 1800 : 4000));
+    this.#pending = {
+      ...command,
+      requestId: `${expiresAt}.${crypto.randomUUID()}`,
+      expiresAt,
+    };
+    saveAction(this.#pending);
+    this.#reading?.abort();
+    clearTimeout(this.#timer);
+    this.#onChange();
+    void this.#submit();
+  }
+
+  async refresh() {
+    clearTimeout(this.#timer);
+    if (this.#reading || this.#sending || this.status === 'expired') return;
+    if (this.#pending) {
+      await this.#submit();
+      return;
+    }
+    const controller = new AbortController();
+    this.#reading = controller;
+    try {
+      const snapshot = await this.#request(this.#bootstrapped ? '' : '/session', this.#bootstrapped ? undefined : {}, controller.signal);
+      if (controller.signal.aborted) return;
+      this.#bootstrapped = true;
+      this.#receive(snapshot, 'connected');
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      this.#receive(this.snapshot, cause.status === 401 ? 'expired' : 'offline');
+    } finally {
+      this.#reading = null;
+      if (!controller.signal.aborted) this.#schedule();
+    }
+  }
+
+  reconnect() {
+    if (this.status === 'expired') {
+      this.snapshot = null;
+      this.#bootstrapped = false;
+      this.#receive(null, 'connecting');
+    }
+    void this.refresh();
+  }
+
+  async #submit() {
+    if (this.#sending || !this.#pending) return;
+    this.#sending = true;
+    const command = this.#pending;
+    try {
+      const snapshot = await this.#request('/actions', command);
+      this.#forget();
+      this.#bootstrapped = true;
+      this.#receive(snapshot, 'connected');
+      this.#onResult(command, null);
+    } catch (cause) {
+      if (cause instanceof LedgerRejection) {
+        this.#forget();
+        this.#bootstrapped = true;
+        const status = cause.status === 401 ? 'expired' : 'syncing';
+        this.#receive(this.snapshot, status);
+        this.#onResult(command, cause);
+      } else {
+        this.#receive(this.snapshot, 'reconciling');
+      }
+    } finally {
+      this.#sending = false;
+      this.#schedule();
+    }
+  }
+
+  #forget() {
+    this.#pending = null;
+    saveAction(null);
+  }
+
+  #receive(snapshot, status) {
+    const previous = this.snapshot;
+    const previousStatus = this.status;
+    this.snapshot = snapshot;
+    this.status = status;
+    if (previous !== snapshot || previousStatus !== status || status === 'syncing') this.#onChange(previous);
+  }
+
+  #schedule() {
+    if (document.hidden || this.status === 'expired') return;
+    const busyRound = ['queued', 'active'].includes(this.snapshot?.round?.phase);
+    const delay = this.status === 'syncing' ? 0 : this.status !== 'connected' ? 1500 : busyRound ? 180 : 1000;
+    this.#timer = setTimeout(() => void this.refresh(), delay);
+  }
+
+  async #request(path, body, cancellation) {
+    const start = Date.now();
+    const timeout = AbortSignal.timeout(2200);
+    const response = await fetch(`${ENDPOINT}${path}`, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: cancellation ? AbortSignal.any([timeout, cancellation]) : timeout,
+      ...(body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+    if (response.status >= 400 && response.status < 500) {
+      const data = await response.json().catch(() => null);
+      throw new LedgerRejection(response.status, typeof data?.message === 'string' ? data.message : 'The practice server declined this request.');
+    }
+    if (!response.ok) throw new Error('Practice server unavailable.');
+    const data = JSON.parse(await response.text(), (key, value) => {
+      if (integerFields.has(key) && value !== null) return readInteger(value);
+      if (key === 'id' && /^\d+$/.test(value)) return readInteger(value);
+      return value;
+    });
+    const state = data?.snapshot;
+    if (state?.practice !== true || typeof state.balance !== 'bigint' || !Array.isArray(state.history) || !Number.isSafeInteger(state.queueDeadline)) {
+      throw new Error('Invalid practice state.');
+    }
+    if (!cancellation?.aborted && Number.isSafeInteger(data.serverTime)) this.#offset = data.serverTime - Math.round((start + Date.now()) / 2);
+    return state;
+  }
+}

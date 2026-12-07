@@ -1,0 +1,13 @@
+/.practice-ledger
+/.vercel-static
+/.env*
+/.git
+/.agents
+/.codex
+/AGENTS.md
+/README.md
+/deployment.example.json
+/docs
+/program
+/qa
+/tests

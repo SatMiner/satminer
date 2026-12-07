@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 6,
+  "product": "SatMiner",
+  "network": "mainnet-beta",
+  "model": "wbtc-inventory-v6",
+  "status": "blocked",
+  "asset": {
+    "symbol": "WBTC",
+    "mint": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+    "decimals": 8,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+  },
+  "programs": {
+    "game": null,
+    "distributor": null
+  },
+  "verification": {
+    "verified": false,
+    "genesisHash": null,
+    "manifestSha256": null,
+    "programSha256": {
+      "game": null,
+      "distributor": null
+    },
+    "verifiedAt": null
+  },
+  "features": {
+    "betting": false,
+    "settlement": false,
+    "conversion": false
+  },
+  "reason": "Live WBTC remains unavailable pending independent verification of a SatMiner program, its token mint and funded custody."
+}
