@@ -20,8 +20,8 @@
     <a class="brand" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="28" height="34"><span>SatMiner<span class="brand-period">.</span></span></a>
     <span class="header-product">Mining console</span>
     <nav class="console-mode-selector" aria-label="Console mode">
-      <a id="practice-mode-link" href="/mine?mode=practice">Practice</a>
-      <a id="mainnet-mode-link" href="/mine?mode=mainnet">Mainnet</a>
+      <a id="practice-mode-link" href="/mine?mode=practice" data-console-mode-choice="practice">Practice</a>
+      <a id="mainnet-mode-link" href="/mine?mode=mainnet" data-console-mode-choice="mainnet">Mainnet</a>
     </nav>
     <div class="mode-status" id="mode-status" title="Simulated WBTC">Server practice</div>
     <div class="header-balance" title="Simulated WBTC balance"><span>Practice balance</span><strong><span id="balance">N/A</span><small>WBTC</small><span class="usd-value" id="usd-balance" data-wbtc-units="100000">(USD unavailable)</span></strong></div>
@@ -36,20 +36,6 @@
     <button type="button" class="mobile-details" data-drawer="receipts" title="Console menu" aria-label="Open console details" aria-controls="console-drawer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="7" cy="5" r="1.6"/><circle cx="13" cy="10" r="1.6"/><circle cx="8" cy="15" r="1.6"/></svg></button>
   </header>
 
-  <main class="mainnet-unavailable" id="mainnet-unavailable" tabindex="-1" aria-labelledby="mainnet-status-title" hidden>
-    <div class="mainnet-status-content">
-      <div class="mainnet-status-copy" role="status" aria-atomic="true">
-        <h1 id="mainnet-status-title">Checking Mainnet</h1>
-        <p id="mainnet-status-detail">Checking the Mainnet release and service status.</p>
-      </div>
-      <div class="mainnet-status-actions">
-        <a class="mainnet-action-practice" href="/mine?mode=practice">Open Practice</a>
-        <a href="/#release">Launch details</a>
-        <a href="https://explorer.solana.com/address/D3gbRA7o1r6z6HxzCwd6JEJGu3naXNAqCNA5kbjnL7Ai" target="_blank" rel="noopener noreferrer">View vault on Solana</a>
-      </div>
-    </div>
-  </main>
-
   <div class="console-workspace">
     <nav class="tool-rail" aria-label="Console details">
       <button type="button" data-drawer="receipts" title="Position receipts" aria-label="Open position receipts" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Receipts</span></button>
@@ -58,6 +44,9 @@
       <button type="button" data-drawer="network" title="Bitcoin network" aria-label="Open Bitcoin network data" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9M8 5.2l8 4.6"/></svg><span>Bitcoin</span></button>
       <span class="rail-spacer"></span>
       <button type="button" data-drawer="settings" title="Practice settings" aria-label="Open practice settings" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v4m0 8v4M4 12h4m8 0h4M6.5 6.5l2.8 2.8m5.4 5.4 2.8 2.8M6.5 17.5l2.8-2.8m5.4-5.4 2.8-2.8"/><circle cx="12" cy="12" r="4"/></svg><span>Settings</span></button>
+      <a class="mainnet-rail-link" href="/#release" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM7 7V4h10v3M4 12h16m-10 0v3h4v-3"/></svg><span>Launch</span></a>
+      <a class="mainnet-rail-link" href="/verify" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM8 12l3 3 5-6"/></svg><span>Verify</span></a>
+      <a class="mainnet-rail-link" href="/#bitcoin-field" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9M8 5.2l8 4.6"/></svg><span>Bitcoin</span></a>
     </nav>
 
     <main class="rig-workspace" id="drill-panel" data-phase="idle" aria-labelledby="rig-title">
@@ -93,6 +82,30 @@
         </div>
         <div class="position-readout"><div><span>Committed</span><strong><span id="committed">0</span><small>WBTC</small><span class="usd-value" id="usd-committed" data-wbtc-units="0">(USD unavailable)</span></strong></div><div><span id="payout-label">Extraction value</span><strong class="payout-value"><span id="payout">0</span><small>WBTC</small><span class="usd-value" id="usd-payout" data-wbtc-units="0">(USD unavailable)</span></strong></div></div>
         <div class="cap-readout"><span id="readout-cap-label">Extraction cap</span><strong id="active-cap">10.00<small>×</small></strong></div>
+      </section>
+      <section class="mainnet-unavailable" id="mainnet-unavailable" tabindex="-1" aria-labelledby="mainnet-status-title" hidden>
+        <header class="mainnet-status-copy" role="status" aria-atomic="true">
+          <h2 id="mainnet-status-title">Checking Mainnet</h2>
+          <p id="mainnet-status-detail">Checking the Mainnet release and service status.</p>
+        </header>
+        <div class="mainnet-funding">
+          <div class="mainnet-funding-label">
+            <label for="mainnet-funding-progress">WBTC collected for launch</label>
+            <span id="mainnet-funding-percent" hidden></span>
+          </div>
+          <p class="mainnet-funding-total"><strong id="mainnet-funded">Unavailable</strong><span> of <span id="mainnet-target">0.01 WBTC</span></span></p>
+          <progress id="mainnet-funding-progress" max="100" aria-describedby="mainnet-funded mainnet-target"></progress>
+          <dl class="mainnet-funding-split">
+            <div><dt>Credited to vault</dt><dd id="mainnet-verified">Unavailable</dd></div>
+            <div><dt>WBTC in fee receiver</dt><dd id="mainnet-pending">Unavailable</dd></div>
+          </dl>
+          <p class="mainnet-funding-meta"><time id="mainnet-observed">Awaiting Solana data</time></p>
+          <p class="mainnet-funding-meta" id="mainnet-funding-note" hidden></p>
+        </div>
+        <div class="mainnet-status-actions">
+          <a href="/#release">Launch details</a>
+          <a href="https://explorer.solana.com/address/D3gbRA7o1r6z6HxzCwd6JEJGu3naXNAqCNA5kbjnL7Ai" target="_blank" rel="noopener noreferrer">View vault on Solana</a>
+        </div>
       </section>
       <div class="scene-footline">
         <div class="scene-context">

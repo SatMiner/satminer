@@ -1703,70 +1703,150 @@ html:not([data-console-mode=mainnet]) #practice-mode-link {
 }
 .console-header .mode-status { min-width:0 }
 
+/* Mainnet funding occupies the same readout grid area as the Practice multiplier. */
 .mainnet-unavailable {
+  position:relative;
+  z-index:3;
+  grid-area:2 / 2;
+  align-self:center;
   display:grid;
-  align-items:center;
   min-width:0;
-  min-height:0;
-  padding:clamp(30px,7vw,104px) clamp(20px,8vw,120px);
-  background:#141719;
+  gap:clamp(12px,2.5vh,23px);
+  padding:12px 0 14px clamp(12px,1.5vw,23px);
+  border-inline-start:1px solid #69777e;
 }
-.mainnet-status-content {
-  display:grid;
-  gap:23px;
-  max-width:720px;
-  padding:clamp(22px,4vw,48px);
-  border:1px solid #3a4247;
-  border-top:2px solid #b08350;
-  border-radius:0 0 12px 12px;
-  background:#191e21;
-}
-.mainnet-status-copy h1 {
+.mainnet-status-copy h2 {
   margin:0;
   color:var(--cream);
-  font:650 clamp(30px,5vw,58px)/1.06 var(--sans);
-  letter-spacing:-.047em;
+  font:635 clamp(24px,3.1vw,48px)/1.06 var(--sans);
+  letter-spacing:-.05em;
 }
 .mainnet-status-copy p {
-  max-width:54ch;
-  margin:11px 0 0;
-  color:#bac2c4;
-  font:450 15px/1.6 var(--sans);
+  max-width:42ch;
+  margin:8px 0 0;
+  color:#c3ccca;
+  font:450 13px/1.5 var(--sans);
 }
-.mainnet-status-actions { display:flex; flex-wrap:wrap; gap:9px }
+.mainnet-funding {
+  display:grid;
+  gap:7px;
+  min-width:0;
+  padding-top:12px;
+  border-top:1px solid #576561;
+}
+.mainnet-funding-label {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:8px;
+  color:#d0d8d1;
+  font-size:12px;
+  font-weight:580;
+}
+#mainnet-funding-percent { color:#f4c48c; font:500 12px/1 var(--mono) }
+.mainnet-funding-total {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:3px 6px;
+  min-width:0;
+  margin:0;
+  color:#c3ccca;
+  font:450 12px/1.4 var(--sans);
+}
+.mainnet-funding-total strong {
+  color:var(--cream);
+  overflow-wrap:anywhere;
+  font:500 clamp(16px,2.1vw,25px)/1.15 var(--mono);
+  letter-spacing:-.055em;
+}
+#mainnet-funding-progress {
+  appearance:none;
+  width:100%;
+  height:8px;
+  overflow:hidden;
+  border:0;
+  border-radius:3px;
+  background:#293234;
+  color:#dba765;
+  accent-color:#dba765;
+}
+#mainnet-funding-progress::-webkit-progress-bar { background:#293234 }
+#mainnet-funding-progress::-webkit-progress-value { background:#dba765 }
+#mainnet-funding-progress::-moz-progress-bar { background:#dba765 }
+#mainnet-funding-progress:indeterminate {
+  border:1px solid #55635d;
+  background:repeating-linear-gradient(120deg,#34403b 0 6px,#2a3330 6px 12px);
+}
+#mainnet-funding-progress:indeterminate::-webkit-progress-bar { background:transparent }
+#mainnet-funding-progress:indeterminate::-moz-progress-bar { background:transparent }
+.mainnet-funding-split {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px 12px;
+  margin:4px 0 0;
+}
+.mainnet-funding-split dt { color:#c3ccca; font:450 12px/1.35 var(--sans) }
+.mainnet-funding-split dd {
+  min-width:0;
+  margin:4px 0 0;
+  overflow-wrap:anywhere;
+  color:#cddeb9;
+  font:500 12px/1.4 var(--mono);
+}
+.mainnet-funding-split>div:last-child dd { color:#eed0a3 }
+.mainnet-funding-meta { margin:0; color:#afbdb6; font:450 11px/1.45 var(--sans) }
+.mainnet-funding-meta:nth-last-child(2) { margin-top:4px }
+.mainnet-status-actions { display:flex; flex-wrap:wrap; align-items:center; gap:0 17px }
 .mainnet-status-actions a {
   display:inline-flex;
   align-items:center;
-  justify-content:center;
   min-height:44px;
-  border:1px solid #4a5458;
-  border-radius:6px;
-  padding:10px 14px;
-  background:#22292c;
-  color:var(--cream);
-  font:600 13px/1.25 var(--sans);
+  color:#f0c48d;
+  font:570 12px/1.25 var(--sans);
+  text-decoration:underline;
+  text-underline-offset:4px;
 }
-.mainnet-status-actions a:hover { border-color:#9b7a54; background:#2b3236 }
-.mainnet-status-actions .mainnet-action-practice {
-  border-color:#aa7133;
-  background:#f4a849;
-  color:#1d1409;
+.mainnet-status-actions a:hover { color:#ffe0ac }
+.mainnet-rail-link {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  width:calc(100% - 10px);
+  min-height:48px;
+  border-radius:var(--radius);
+  color:var(--muted);
+  font:500 10px/1.2 var(--sans);
 }
-.mainnet-status-actions .mainnet-action-practice:hover { background:#ffbb6c }
-
+.mainnet-rail-link:hover { background:#23292d; color:var(--cream) }
 html[data-console-mode=mainnet] .console-page {
   grid-template-rows:auto minmax(0,1fr);
 }
 html[data-console-mode=mainnet] :is(
-  .console-workspace,.control-dock,.header-balance,.funding-actions,.mobile-details,.console-drawer
-) {
-  display:none !important;
+  .control-dock,.header-balance,.funding-actions,.mobile-details,.console-drawer,
+  .tool-rail button,.rail-spacer,.workspace-topline,.depth-rail,.stage-miners,.instrument-readout,.scene-footline
+) { display:none !important }
+html[data-console-mode=mainnet] .mainnet-rail-link { display:flex !important }
+html[data-console-mode=mainnet] #mainnet-unavailable { display:grid !important }
+html[data-console-mode=mainnet] .rig-workspace {
+  grid-template-columns:minmax(0,1fr) minmax(266px,clamp(266px,32cqw,400px));
+  grid-template-rows:minmax(6px,1fr) auto minmax(6px,1fr);
 }
-html[data-console-mode=mainnet] #mainnet-unavailable {
-  display:grid !important;
+html[data-console-mode=mainnet] .scene-host::after {
+  background:linear-gradient(90deg,transparent 35%,#11171958 54%,#111719e0 72%,#111719f0);
 }
 html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mode-status {
   visibility:hidden;
+}
+@media(max-height:475px) and (min-width:701px) {
+  html[data-console-mode=mainnet] .rig-workspace { overflow:auto }
+  .mainnet-unavailable { gap:9px }
+  .mainnet-status-copy h2 { font-size:26px }
+  .mainnet-status-copy p { margin-top:5px }
+  .mainnet-funding { padding-top:8px }
 }
 @media(max-width:1080px) {
   .console-header { gap:12px; padding-inline:17px }
@@ -1804,10 +1884,29 @@ html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mo
     margin:0;
   }
   .console-page .console-header .mobile-details { grid-area:2 / 3; justify-self:end }
-  .mainnet-unavailable { align-items:start; padding-block:clamp(30px,8vh,75px) }
+  html[data-console-mode=mainnet] .console-page { grid-template-rows:auto minmax(660px,1fr) }
+  html[data-console-mode=mainnet] .rig-workspace {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(230px,1fr) auto;
+    padding:0 0 12px;
+  }
+  html[data-console-mode=mainnet] .scene-host::after {
+    background:linear-gradient(180deg,transparent 12%,#10161440 32%,#111719ed 54%,#111719 68%);
+  }
+  .mainnet-unavailable {
+    grid-area:2 / 1;
+    margin-inline:13px;
+    padding:13px 0 0;
+    border:0;
+    border-top:1px solid #69777e;
+  }
+  .mainnet-status-copy h2 { font-size:clamp(24px,7vw,34px) }
+  .mainnet-status-copy p { font-size:13px }
+  .mainnet-funding-split { gap:10px 13px }
+  .mainnet-status-actions { justify-content:space-between; gap:0 10px }
+
 }
 @media(max-width:370px) {
   .console-page .console-header .mode-status { padding-inline:4px }
   .console-page .console-header:has(.funding-actions:not([hidden])) .mode-status { display:none }
-  .mainnet-status-actions a { width:100% }
 }

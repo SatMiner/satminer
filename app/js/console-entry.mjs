@@ -1,44 +1,173 @@
-import { consoleMode, mainnetState } from './console-mode.mjs';
+import { assertU64, formatWbtc } from '/lib/amounts.mjs';
+import { mainnetState, readConsoleMode } from './console-mode.mjs';
+import { MiningScene } from './mining-scene.mjs';
 
-const element = (id) => document.getElementById(id);
-const mainnet = consoleMode === 'mainnet';
-element(mainnet ? 'mainnet-mode-link' : 'practice-mode-link').setAttribute('aria-current', 'page');
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
+const mainnetPanel = $('mainnet-unavailable');
+const practiceLink = $('practice-mode-link');
+const mainnetLink = $('mainnet-mode-link');
+const scene = new MiningScene();
+const copy = {
+  checking: ['Checking Mainnet', 'Reading the Solana launch status.'],
+  blocked: ['Deposits closed', 'Mining opens once the vault has 0.01 WBTC and the mainnet flows pass verification.'],
+  offline: ['Mainnet unavailable', 'Launch status couldn’t be verified. We’ll check again automatically.'],
+  paused: ['Deposits paused', 'New mainnet deposits are paused.'],
+  ready: ['Mainnet ready', 'Check the launch details for access to funded rounds.'],
+};
+const refreshMs = 30_000;
+let currentMode;
+let practice;
+let practiceLoading;
+let practiceUrl = readConsoleMode(location.search) === 'practice' && location.search
+  ? location.pathname + location.search : practiceLink.getAttribute('href');
+let mainnetRequest;
+let timer;
 
-if (mainnet) {
-  const copy = {
-    blocked: ['Mainnet deposits are closed', 'Creator fees from initial token trading will fund the payout reserve. Mainnet mining opens once the reserve holds 0.01 Portal WBTC and deposits, settlement and withdrawals are verified.'],
-    offline: ['Mainnet status is unavailable', 'The release status could not be verified. Reload to check again or open Practice.'],
-    paused: ['Mainnet deposits are paused', 'Check the launch details for the current deposit status.'],
-    ready: ['Mainnet service is available', 'This console release supports Practice. Check the launch details for access to Mainnet mining.'],
+async function read(path, signal) {
+  try {
+    const response = await fetch(path, {
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(4500)]),
+    });
+    return response.ok ? await response.json() : null;
+  } catch { return null; }
+}
+
+function setMainnetStatus(state) {
+  const [heading, detail] = copy[state];
+  root.dataset.mainnetState = state;
+  $('mainnet-status-title').textContent = heading;
+  $('mainnet-status-detail').textContent = detail;
+  $('mode-status').textContent = 'Solana Mainnet';
+  $('mode-status').title = heading;
+  delete $('mode-status').dataset.connection;
+}
+
+function atoms(value) {
+  if (typeof value !== 'string' || !/^(0|[1-9][0-9]{0,19})$/.test(value)) throw new Error('Invalid WBTC amount');
+  return assertU64(BigInt(value));
+}
+
+function setFunding(data) {
+  const progress = $('mainnet-funding-progress');
+  const observed = $('mainnet-observed');
+  const note = $('mainnet-funding-note');
+  const percentLabel = $('mainnet-funding-percent');
+  try {
+    if (data?.available !== true) throw new Error('Funding unavailable');
+    const fees = atoms(data.feeReceiverAtoms);
+    const reserve = atoms(data.reserveAtoms);
+    const total = assertU64(fees + reserve);
+    const target = atoms(data.targetAtoms);
+    const date = new Date(data.observedAt);
+    if (target !== 1_000_000n || !Number.isFinite(date.getTime()) || total !== atoms(data.progressAtoms)) {
+      throw new Error('Invalid funding state');
+    }
+    const bounded = total > target ? target : total;
+    progress.value = Number(bounded) / Number(target) * 100;
+    if (percentLabel) {
+      percentLabel.hidden = false;
+      percentLabel.textContent = `${(Number(bounded * 10_000n / target) / 100).toLocaleString('en-GB')}%`;
+    }
+    $('mainnet-funded').textContent = `${formatWbtc(total)} WBTC`;
+    $('mainnet-target').textContent = `${formatWbtc(target)} WBTC`;
+    $('mainnet-verified').textContent = `${formatWbtc(reserve)} WBTC`;
+    $('mainnet-pending').textContent = `${formatWbtc(fees)} WBTC`;
+    observed.dateTime = date.toISOString();
+    observed.textContent = `Checked ${date.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })} UTC`;
+    note.textContent = total >= target && reserve < target ? 'Funds must be credited to the vault before launch.' : '';
+    note.hidden = !note.textContent;
+  } catch {
+    progress.removeAttribute('value');
+    if (percentLabel) percentLabel.hidden = true;
+    for (const id of ['mainnet-funded', 'mainnet-verified', 'mainnet-pending']) $(id).textContent = 'Unavailable';
+    observed.removeAttribute('datetime');
+    observed.textContent = '';
+    note.textContent = 'Waiting for a verified Solana balance.';
+    note.hidden = false;
+  }
+}
+
+async function refreshMainnet() {
+  if (currentMode !== 'mainnet' || mainnetRequest || document.hidden) return;
+  clearTimeout(timer);
+  const controller = new AbortController();
+  mainnetRequest = controller;
+  const signal = controller.signal;
+  const updateStatus = async () => {
+    const release = await read('/api/release', signal);
+    const health = release?.status === 'live' && !signal.aborted ? await read('/health', signal) : null;
+    if (!signal.aborted) setMainnetStatus(mainnetState(health, release));
   };
-  document.title = 'SatMiner: Mainnet status';
-  const skip = element('console-skip');
-  skip.href = '#mainnet-unavailable';
-  skip.textContent = 'Skip to Mainnet status';
-  element('mainnet-unavailable').hidden = false;
-  const status = element('mode-status');
-  status.textContent = 'Mainnet status';
-  status.title = 'Solana Mainnet release status';
+  await Promise.all([
+    updateStatus(),
+    read('/api/launch/funding', signal).then((data) => { if (!signal.aborted) setFunding(data); }),
+  ]);
+  if (!signal.aborted) {
+    mainnetRequest = undefined;
+    timer = setTimeout(refreshMainnet, refreshMs);
+  }
+}
 
-  async function read(path) {
-    try {
-      const response = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(2500) });
-      if (response.ok) return await response.json();
-    } catch { /* The status panel allows the user to retry after an outage. */ }
-    return null;
+async function selectMode(next) {
+  if (currentMode === next) return;
+  currentMode = next;
+  const mainnet = next === 'mainnet';
+  root.dataset.consoleMode = next;
+  (mainnet ? practiceLink : mainnetLink).removeAttribute('aria-current');
+  (mainnet ? mainnetLink : practiceLink).setAttribute('aria-current', 'page');
+  const skip = $('console-skip');
+  skip.href = mainnet ? '#mainnet-unavailable' : '#stake-a';
+  skip.textContent = mainnet ? 'Skip to Mainnet status' : 'Skip to position controls';
+  mainnetPanel.hidden = !mainnet;
+
+  if (mainnet) {
+    practice?.hidePractice();
+    scene.setState({ phase: 'ready', multiplier: 1, depth: 0 });
+    $('drill-panel').dataset.phase = 'ready';
+    delete $('drill-panel').dataset.roundPhase;
+    setMainnetStatus('checking');
+    void refreshMainnet();
+    return;
   }
 
-  const release = await read('/api/release');
-  const health = release?.status === 'live' ? await read('/health') : null;
-  const state = mainnetState(health, release);
-  document.documentElement.dataset.mainnetState = state;
-  const [headline, detail] = copy[state];
-  element('mainnet-status-title').textContent = headline;
-  element('mainnet-status-detail').textContent = detail;
-} else {
-  await Promise.all([
+  mainnetRequest?.abort();
+  mainnetRequest = undefined;
+  clearTimeout(timer);
+  delete root.dataset.mainnetState;
+  $('mode-status').textContent = document.body.dataset.practiceMode === 'local' ? 'Local practice' : 'Server practice';
+  $('mode-status').title = 'Simulated WBTC';
+  practiceLoading ??= Promise.all([
     import('./mine.mjs'),
     import('./bitcoin-network.mjs'),
     import('./mine-wallet.mjs'),
-  ]);
+  ]).then(([module]) => { practice = module; });
+  await practiceLoading;
+  if (currentMode === 'practice') practice.showPractice(scene);
 }
+
+for (const link of document.querySelectorAll('[data-console-mode-choice]')) {
+  link.addEventListener('click', (event) => {
+    if (event.button !== 0 || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey || event.defaultPrevented) return;
+    event.preventDefault();
+    const mode = readConsoleMode(new URL(link.href).search);
+    if (mode === currentMode) return;
+    const href = mode === 'practice' ? practiceUrl : link.href;
+    history.pushState(null, '', href);
+    const focusWasInPanel = mainnetPanel.contains(document.activeElement);
+    void selectMode(mode);
+    if (focusWasInPanel) practiceLink.focus();
+  });
+}
+
+window.addEventListener('popstate', () => {
+  const mode = readConsoleMode(location.search);
+  if (mode === 'practice') practiceUrl = location.pathname + location.search;
+  void selectMode(mode);
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void refreshMainnet();
+});
+window.addEventListener('online', refreshMainnet);
+void selectMode(readConsoleMode(location.search));

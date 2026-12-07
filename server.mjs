@@ -10,6 +10,7 @@ import { createPracticeActivity, servePracticeActivity } from './server/practice
 import { createWbtcPriceReader } from './server/wbtc-price.mjs';
 import { serveWalletStats } from './server/wallet-route.mjs';
 import { createWalletStatsReader } from './server/wallet-stats.mjs';
+import { createLaunchFundingReader } from './server/launch-funding.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp', '.woff2':'font/woff2' };
@@ -20,6 +21,7 @@ export function createAppServer({
   bitcoinTransactionReader = createBitcoinTransactionReader(),
   priceReader = createWbtcPriceReader(),
   walletStatsReader = createWalletStatsReader(),
+  launchFundingReader = createLaunchFundingReader(),
   practiceActivity = createPracticeActivity(),
   miningLedger = createMiningLedger(),
 } = {}) {
@@ -46,6 +48,19 @@ export function createAppServer({
         if(req.method==='HEAD'){res.writeHead(200);res.end();return;}
         try{const data=await priceReader();res.writeHead(200);res.end(JSON.stringify(data));}
         catch{res.writeHead(503);res.end(JSON.stringify({available:false,asset:'WBTC',message:'USD estimate unavailable.'}));}
+        return;
+      }
+      if (path === '/api/launch/funding') {
+        res.setHeader('Content-Type', types['.json']);
+        if (req.method === 'HEAD') { res.writeHead(200); res.end(); return; }
+        try {
+          const data = await launchFundingReader();
+          res.writeHead(200);
+          res.end(JSON.stringify(data));
+        } catch {
+          res.writeHead(503);
+          res.end(JSON.stringify({ available: false }));
+        }
         return;
       }
       if(path==='/api/bitcoin/network'){

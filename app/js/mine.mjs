@@ -3,7 +3,6 @@ import { FP, parseWbtc, formatWbtc, parseMultiplier, payoutFor } from '/lib/amou
 import { canonicalCapFp, CAP_INDEX, RESOLVE_DOMAIN_TEXT, slotDigest, slotCollapses, yieldAt, hexToBytes32, bytesToHex, u64le } from '/lib/round-math.mjs';
 import { WBTC_MINT } from '/lib/wbtc.mjs';
 import { MiningAudio } from './mining-audio.mjs';
-import { MiningScene } from './mining-scene.mjs';
 import { PracticeActivity } from './practice-activity.mjs';
 import { ServerPractice } from './server-practice.mjs';
 import { refreshUsdValues } from './usd-values.mjs';
@@ -36,7 +35,8 @@ let roundActivityKey = '';
 let milestoneKey = '';
 const settling = new Set();
 const modalInert = new Map();
-const scene = new MiningScene({ canvas: $('mining-canvas'), host: $('scene-host'), fallback: $('scene-fallback') });
+let scene;
+let showingPractice = false;
 const miningAudio = new MiningAudio();
 const activity = activityEnabled ? new PracticeActivity() : null;
 const soundToggle = $('sound-toggle');
@@ -49,7 +49,7 @@ function usd(id, amount) {
   else node.dataset.wbtcUnits = amount.toString();
 }
 function usdSpan(amount) { const node = document.createElement('span'); node.className = 'usd-value'; node.dataset.wbtcUnits = amount.toString(); node.textContent = '(USD unavailable)'; return node; }
-function announce(message) { text('announcer', message); }
+function announce(message) { if (showingPractice) text('announcer', message); }
 
 function updateSoundToggle() {
   const enabled = String(miningAudio.enabled);
@@ -253,6 +253,7 @@ function createPracticeProof(row) {
 }
 
 function render() {
+  if (!showingPractice) return;
   const currentState = session.snapshot;
   const state = currentState ?? connectingState, current = rig(state), round = state.round;
   const available = localMode || session.available;
@@ -409,6 +410,7 @@ function render() {
 }
 
 function serverStateChanged(previous) {
+  if (!showingPractice) return;
   render();
   const round = session.snapshot?.round, before = previous?.round;
   if (!round || before?.id !== round.id) return;
@@ -422,6 +424,7 @@ function serverStateChanged(previous) {
 }
 
 function serverActionResult(command, error) {
+  if (!showingPractice) return;
   if (error) {
     if (command.action === 'reset') resetError(error.message);
     else if (command.id) positionError(command.id, error.message, null);
@@ -504,6 +507,7 @@ function readCommitment(id) {
   return { id, stake, requestedCapFp };
 }
 function commitPositions(positionIds) {
+  if (!showingPractice) return;
   if (!localMode && !session.available) return;
   for (const id of positionIds) positionError(id);
   batchError();
@@ -531,6 +535,7 @@ function commitPositions(positionIds) {
   }
 }
 function extractPosition(id) {
+  if (!showingPractice) return;
   if (session.snapshot?.round?.rigs[id].phase !== 'active') return;
   if (!localMode) {
     positionError(id);
@@ -562,6 +567,7 @@ for (const button of document.querySelectorAll('[data-amount][data-position]')) 
   if (ids.includes(id) && !button.disabled) { field('stake', id).value = button.dataset.amount; positionError(id); batchError(); render(); }
 });
 $('reset-practice').addEventListener('click', () => {
+  if (!showingPractice) return;
   resetError();
   if (!localMode) { session.send({ action: 'reset' }); return; }
   try { session.reset(); generation++; cancelTimers(); lastReceiptKey = ''; ids.forEach((id) => positionError(id)); batchError(); afterChange(); announce('Practice reset. No real assets were affected.'); }
@@ -612,6 +618,7 @@ $('drawer-close').addEventListener('click', closeDrawer);
 $('drawer-return').addEventListener('click', closeDrawer);
 document.querySelector('.drawer-shade').addEventListener('click', closeDrawer);
 document.addEventListener('keydown', (event) => {
+  if (!showingPractice) return;
   if (!$('console-drawer').hidden) {
     if (event.key === 'Escape') { event.preventDefault(); closeDrawer(); return; }
     if (event.key === 'Tab') {
@@ -660,6 +667,26 @@ if (localMode) {
   }
 } else {
   $('ledger-retry').addEventListener('click', () => session.reconnect());
-  session.start();
 }
-render(); if (session.snapshot?.recovery) announce(session.snapshot.recovery);
+
+export function showPractice(sharedScene) {
+  scene = sharedScene;
+  showingPractice = true;
+  activity?.setPaused(false);
+  if (!localMode) {
+    text('mode-status', 'Server practice');
+    session.start();
+  } else text('mode-status', 'Local practice');
+  $('mode-status').title = 'Simulated WBTC';
+  render();
+  if (session.snapshot?.recovery) announce(session.snapshot.recovery);
+}
+
+export function hidePractice() {
+  showingPractice = false;
+  activity?.setPaused(true);
+  session.pause?.();
+  miningAudio.setState({ phase: 'idle', multiplier: 1 });
+  if (!$('console-drawer').hidden) closeDrawer();
+  if ($('wallet-dialog').open) $('wallet-dialog').close();
+}

@@ -3,6 +3,7 @@ import { loadPracticeGatewayConfig, servePracticeGateway } from '../server/pract
 import { createWbtcPriceReader } from '../server/wbtc-price.mjs';
 import { serveWalletStats } from '../server/wallet-route.mjs';
 import { createWalletStatsReader } from '../server/wallet-stats.mjs';
+import { createLaunchFundingReader } from '../server/launch-funding.mjs';
 
 let practiceGateway;
 try { practiceGateway = loadPracticeGatewayConfig(); }
@@ -10,6 +11,9 @@ catch { /* A misconfigured practice origin must not disable the public feeds. */
 let readWalletStats;
 try { readWalletStats = createWalletStatsReader(); }
 catch { /* A bad wallet RPC configuration must not disable the console. */ }
+let readLaunchFunding;
+try { readLaunchFunding = createLaunchFundingReader(); }
+catch { /* The launch feed is unavailable when its RPC configuration is invalid. */ }
 
 const feeds = new Map([
   ['bitcoin', {
@@ -26,6 +30,11 @@ const feeds = new Map([
     read: createWbtcPriceReader(),
     cacheSeconds: 15,
     unavailable: { available: false, asset: 'WBTC', message: 'USD estimate unavailable.' },
+  }],
+  ['launch-funding', {
+    read: readLaunchFunding,
+    cacheSeconds: 15,
+    unavailable: { available: false },
   }],
 ]);
 

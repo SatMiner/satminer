@@ -23,6 +23,7 @@
     { "source": "/api/bitcoin/transactions", "destination": "/api/satminer?view=transactions" },
     { "source": "/api/wbtc/price", "destination": "/api/satminer?view=price" },
     { "source": "/api/wallet/stats", "destination": "/api/satminer?view=wallet-stats" },
+    { "source": "/api/launch/funding", "destination": "/api/satminer?view=launch-funding" },
     { "source": "/api/release", "destination": "/deployment.json" },
     { "source": "/api/practice/ledger", "destination": "/api/satminer?view=practice-read" },
     { "source": "/api/practice/ledger/session", "destination": "/api/satminer?view=practice-session" },
