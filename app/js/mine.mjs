@@ -681,7 +681,6 @@ if (localMode) {
   $('ledger-retry').addEventListener('click', () => session.reconnect());
 }
 render(); if (session.snapshot?.recovery) announce(session.snapshot.recovery);
-text('release-status', 'Live WBTC is unavailable. This console uses a simulated practice balance.');
 
 function syncLiveSession() {
   if (!liveMode) return;

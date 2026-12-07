@@ -9,7 +9,10 @@ const EXCLUDED_ACCOUNT_DIGEST = 'bec25d2f90a17d738d4a684493e16e1fded81c07830226e
 const appUrl = 'https://satminer.io/mine';
 const element = (id) => document.getElementById(id);
 const trigger = element('wallet-open');
-const swapTrigger = element('wallet-swap-launch');
+const depositTrigger = element('wallet-swap-launch');
+const toolbarLabel = element('wallet-toolbar-label');
+const depositStatus = element('deposit-launch-status');
+const viewSwitch = element('wallet-view-wallet').parentElement;
 const walletSwitch = element('wallet-view-wallet');
 const swapSwitch = element('wallet-swap-open');
 const dialog = element('wallet-dialog');
@@ -81,7 +84,7 @@ function renderIcon(node, provider) {
 
 function showStatus(message = '') {
   status.textContent = message;
-  status.hidden = view === 'swap' || !message;
+  status.hidden = view !== 'wallet' || !message;
 }
 
 function renderWallets() {
@@ -126,6 +129,7 @@ function clearAccount() {
   element('wallet-name').textContent = '';
   trigger.removeAttribute('data-connected');
   trigger.setAttribute('aria-label', 'Wallet');
+  toolbarLabel.textContent = 'Wallet';
   if (swapStage === 'entry' || swapStage === 'review') clearQuote();
   renderView();
 }
@@ -154,6 +158,7 @@ async function showAccount(provider, accounts) {
     walletAddress.title = address;
     trigger.setAttribute('data-connected', '');
     trigger.setAttribute('aria-label', 'Connected wallet');
+    toolbarLabel.textContent = address.slice(0, 4) + '…' + address.slice(-4);
     showStatus();
     renderView();
     if (dialog.open) void refreshWalletBalances();
@@ -188,7 +193,10 @@ async function connect(provider) {
     await showAccount(provider, accounts);
     if (account && resumeSwap) {
       resumeSwap = false;
-      if (live) showTransfer(); else openSwap();
+      if (live) {
+        view = 'swap';
+        showTransfer();
+      } else openSwap();
     }
   } catch {
     clearAccount();
@@ -209,15 +217,18 @@ const shortAddress = (address) => address.slice(0, 6) + '…' + address.slice(-5
 
 function renderView() {
   const swapping = view === 'swap';
-  title.textContent = swapping ? live ? transferLabels[transferKind] : 'Swap to WBTC' : account ? 'Your wallet' : 'Connect wallet';
+  const opening = view === 'deposit';
+  title.textContent = opening ? 'Deposit status' : swapping ? (live ? transferLabels[transferKind] : 'Buy WBTC') : account ? 'Your wallet' : 'Connect wallet';
+  viewSwitch.hidden = opening;
+  depositStatus.hidden = !opening;
   walletSwitch.setAttribute('aria-pressed', String(!swapping));
   swapSwitch.setAttribute('aria-pressed', String(swapping));
-  element('wallet-connect').hidden = swapping || Boolean(account);
-  element('wallet-connected').hidden = swapping || !account;
-  element('wallet-stats').hidden = swapping || !account;
-  element('wallet-funds').hidden = swapping || !account || !live;
-  element('wallet-footnote').hidden = swapping;
-  status.hidden = swapping || !status.textContent;
+  element('wallet-connect').hidden = view !== 'wallet' || Boolean(account);
+  element('wallet-connected').hidden = view !== 'wallet' || !account;
+  element('wallet-stats').hidden = view !== 'wallet' || !account;
+  element('wallet-funds').hidden = view !== 'wallet' || !account || !live;
+  element('wallet-footnote').hidden = view !== 'wallet';
+  status.hidden = view !== 'wallet' || !status.textContent;
   form.hidden = !swapping;
   const addressNote = element('wallet-swap-account');
   addressNote.hidden = !account;
@@ -238,7 +249,7 @@ function renderView() {
   receive.setAttribute('aria-busy', String(waitingForQuote));
   submit.textContent = {
     entry: pending ? 'Connecting…' : waitingForQuote ? 'Getting quote…' : live && !account ? 'Connect wallet' : !amountInput.value.trim() ? 'Enter amount' : account ? 'Get quote' : 'Connect wallet',
-    review: live ? transferLabels[transferKind] : 'Swap',
+    review: live ? transferLabels[transferKind] : 'Buy WBTC',
     signing: 'Approve in your wallet…',
     submitting: live ? 'Confirming on Solana…' : 'Confirming swap…',
     done: 'Done',
@@ -248,10 +259,9 @@ function renderView() {
     if (!account && swapStage === 'entry') submit.disabled = pending;
     const locked = Boolean(transfer) || ['signing', 'submitting'].includes(swapStage);
     swapSwitch.hidden = !depositsOpen() && !transfer;
-    swapTrigger.hidden = !depositsOpen() && !transfer;
     swapSwitch.disabled = swapStage === 'signing' || swapStage === 'submitting' && !transfer;
     swapSwitch.textContent = transfer ? 'Transfer status' : 'Deposit';
-    swapTrigger.textContent = transfer ? 'Transfer' : 'Deposit';
+    depositTrigger.textContent = transfer ? 'Transfer status' : 'Deposit';
     element('wallet-withdraw').disabled = locked || !accountFunds?.free;
     element('wallet-allocate').hidden = !depositsOpen() || !accountFunds?.free || Boolean(accountFunds?.stake);
     element('wallet-allocate').disabled = locked;
@@ -444,6 +454,7 @@ function configureTransfer(kind) {
     refund: 'Returns the expired allocation to your withdrawable SatMiner balance.',
   };
   element('wallet-swap-pay-label').textContent = labels[kind];
+  element('wallet-swap-asset').setAttribute('aria-label', kind === 'deposit' ? 'Asset to deposit' : 'Asset');
   element('wallet-swap-minimum-label').textContent = kind === 'deposit' ? 'Minimum credited' : 'Minimum received';
   element('wallet-swap-footnote').textContent = details[kind];
   assetInput.value = kind === 'deposit' ? 'SOL' : 'WBTC';
@@ -671,10 +682,18 @@ observeSolanaWallets((providers) => {
   renderWallets();
 });
 trigger.hidden = false;
-swapTrigger.hidden = false;
+depositTrigger.hidden = false;
+element('funding-actions').hidden = false;
 function openDialog(initialView, source) {
   if (dialog.open) return;
-  if (live && !depositsOpen() && !transfer) initialView = 'wallet';
+  if (initialView === 'deposit') {
+    if (live && (depositsOpen() || transfer)) initialView = 'swap';
+    else if (live) {
+      element('deposit-launch-title').textContent = 'Deposits are paused';
+      depositStatus.querySelector('p').textContent = 'New deposits are paused. Open Wallet to view your balance or withdraw available WBTC.';
+      element('deposit-continue-practice').textContent = 'Back to console';
+    }
+  }
   dialogOpen++;
   dialogTrigger = source;
   if (live && initialView === 'swap' && !transfer && !['signing', 'submitting'].includes(swapStage)) configureTransfer('deposit');
@@ -687,7 +706,8 @@ function openDialog(initialView, source) {
   if (initialView === 'swap') { if (live) showTransfer(); else openSwap(); }
 }
 trigger.addEventListener('click', () => openDialog('wallet', trigger));
-swapTrigger.addEventListener('click', () => openDialog('swap', swapTrigger));
+depositTrigger.addEventListener('click', () => openDialog('deposit', depositTrigger));
+element('deposit-continue-practice').addEventListener('click', () => dialog.close());
 closeButton.addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => {
   if (event.target !== dialog) return;
@@ -706,7 +726,7 @@ for (const kind of ['withdraw', 'allocate', 'refund']) {
   element(`wallet-${kind}`).addEventListener('click', () => showTransfer(kind));
 }
 element('wallet-stats-refresh').addEventListener('click', () => { if (!transferReading) void refreshFunds(); });
-window.addEventListener('satminer:open-wallet', (event) => openDialog(event.detail === 'deposit' ? 'swap' : 'wallet', trigger));
+window.addEventListener('satminer:open-wallet', (event) => openDialog(event.detail === 'deposit' ? 'deposit' : 'wallet', event.detail === 'deposit' ? depositTrigger : trigger));
 function trackSettlement(item) {
   if (transfer?.id === item.id) return;
   if (transfer) { waitingSettlement = item; return; }
@@ -732,7 +752,6 @@ void liveReady().then((ready) => {
   const option = document.createElement('option');
   option.value = option.textContent = 'WBTC';
   assetInput.append(option);
-  swapTrigger.textContent = 'Deposit';
   element('wallet-footnote').textContent = 'SatMiner funds are held in the verified Solana vault.';
   configureTransfer('deposit');
   if (account) {

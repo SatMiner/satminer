@@ -1,15 +1,27 @@
+.funding-actions {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #343b3f;
+  border-radius: 10px;
+  background: #1c2124;
+}
 .wallet-open {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   flex: none;
   min-height: 44px;
-  padding: 0 13px;
-  border: 1px solid #59636a;
-  border-radius: var(--radius);
+  min-width: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
   background: transparent;
-  color: var(--cream);
-  font-weight: 570;
+  color: #e3e5e2;
+  font: 600 13px/1 var(--sans);
 }
 .wallet-open svg {
   width: 17px;
@@ -20,10 +32,23 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.wallet-open:hover { background: #252c30; }
-.wallet-open[data-connected] { border-color: #768c70; }
-.wallet-swap-launch { color: #ffd4a1; border-color: #75583b; }
-.wallet-swap-launch:hover { background: #2c2219; }
+.wallet-open:hover { background: #2c3337; }
+.wallet-open[data-connected] svg { color: #a7d69b; }
+.wallet-deposit {
+  padding-inline: 15px;
+  color: #221507;
+  background: #ffae4e;
+  font-weight: 750;
+}
+.wallet-deposit:hover { color: #221507; background: #ffc071; }
+.deposit-launch-status { padding: 9px 0 0; }
+.deposit-launch-mark { margin-bottom: 11px; }
+.deposit-launch-mark img { display: block; border-radius: 50%; }
+.deposit-launch-status h3 { margin: 0; font: 680 24px/1.15 var(--sans); letter-spacing: -.035em; }
+.deposit-launch-status p { max-width: 36ch; margin: 9px 0 21px; color: #adb3b4; font-size: 14px; line-height: 1.52; }
+.deposit-launch-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 17px; }
+.deposit-launch-actions .wallet-primary { padding-inline: 16px; width: auto; }
+.deposit-launch-actions a { color: var(--cream); font-size: 13px; text-underline-offset: 3px; }
 .wallet-dialog {
   --wallet-surface: #171b1e;
   --wallet-field: #20262a;
@@ -348,19 +373,6 @@
 }
 .wallet-fund-actions button:hover:not(:disabled) { background: #443321; }
 #wallet-funds-note { margin-top: 7px; }
-.wallet-btc {
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 24px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #e9a45c;
-  color: #331d0b;
-  font-size: 16px;
-  font-weight: 680;
-  line-height: 1;
-}
 .wallet-footnote { margin-top: 16px; text-align: center; }
 
 .wallet-swap-form { display: grid; gap: 11px; min-width: 0; }
@@ -500,46 +512,22 @@
   content: '';
 }
 .wallet-token-icon {
-  display: grid;
+  display: inline-block;
   position: absolute;
   left: 10px;
-  place-items: center;
+  flex: 0 0 24px;
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #121818;
+  background: url('/assets/tokens/sol.webp') center / contain no-repeat;
   pointer-events: none;
 }
-.wallet-token-icon::before {
-  width: 13px;
-  height: 3px;
-  border-radius: 1px;
-  background: #a7e7cd;
-  box-shadow: 0 -5px #b29ff0, 0 5px #7cd0a6;
-  transform: skewX(-22deg);
-  content: '';
-}
-.wallet-pair[data-asset='USDC'] .wallet-token-icon,
-.wallet-balances .wallet-token-icon[data-asset='USDC'] { background: #2664ad; color: white; }
-.wallet-pair[data-asset='USDC'] .wallet-token-icon::before,
-.wallet-balances .wallet-token-icon[data-asset='USDC']::before {
-  width: auto;
-  height: auto;
-  background: none;
-  box-shadow: none;
-  transform: none;
-  content: '$';
-}
-.wallet-pair[data-asset='WBTC'] .wallet-token-icon { background: #e9a45c; color: #331d0b; }
-.wallet-pair[data-asset='WBTC'] .wallet-token-icon::before {
-  width: auto;
-  height: auto;
-  background: none;
-  box-shadow: none;
-  transform: none;
-  content: '₿';
-}
 .wallet-token-picker:has(select:disabled)::after { display: none; }
+.wallet-pair[data-asset='USDC'] .wallet-token-picker .wallet-token-icon,
+.wallet-token-icon[data-asset='USDC'] { background-image: url('/assets/tokens/usdc.webp'); }
+.wallet-pair[data-asset='WBTC'] .wallet-token-picker .wallet-token-icon,
+.wallet-token-icon[data-asset='WBTC'] { background-image: url('/assets/tokens/portal-wbtc.webp'); }
+.wallet-swap-output .wallet-token-icon { position: static; }
 .wallet-swap-output { padding-top: 18px; }
 .wallet-swap-output > div > span { gap: 7px; padding: 0 9px; border-color: transparent; background: transparent; }
 .wallet-swap-output output[aria-busy='true'] { color: #a3b0b3; }
@@ -577,17 +565,15 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.wallet-swap-launch:not([hidden]) { display: inline-flex; }
-@media (max-width: 900px) {
-  .wallet-swap-launch:not([hidden]) { display: none; }
-}
 @media (max-width: 700px) {
-  .wallet-open { order: 3; padding-inline: 7px; font-size: 12px; }
-  .wallet-open svg { display: none; }
+  .funding-actions { order: 3; }
+  .wallet-open { padding-inline: 8px; }
+  .wallet-deposit { padding-inline: 11px; }
+  #wallet-toolbar-label { display: none; }
 }
-@media (max-width: 440px) {
-  .console-header:has(.wallet-open:not([hidden])) { flex-wrap: wrap; min-height: 72px; }
-  .console-header:has(.wallet-open:not([hidden])) .header-balance {
+@media (max-width: 520px) {
+  .console-header:has(.funding-actions:not([hidden])) { flex-wrap: wrap; min-height: 76px; }
+  .console-header:has(.funding-actions:not([hidden])) .header-balance {
     order: 5;
     flex: 0 0 100%;
     flex-direction: row;
@@ -595,9 +581,9 @@
     justify-content: space-between;
     margin: 0;
   }
-  .console-header:has(.wallet-open:not([hidden])) .header-balance > span { display: block; }
-  .console-header:has(.wallet-open:not([hidden])) .header-balance strong { display: flex; align-items: baseline; gap: 4px; }
-  .wallet-open { margin-left: auto; }
+  .console-header:has(.funding-actions:not([hidden])) .header-balance > span { display: block; }
+  .console-header:has(.funding-actions:not([hidden])) .header-balance strong { display: flex; align-items: baseline; gap: 4px; }
+  .funding-actions { margin-left: auto; }
 }
 
 @media (max-width: 560px) {
@@ -621,3 +607,8 @@
   .wallet-swap-field select { min-width: 101px; }
   .wallet-swap-output > div > span { padding-inline: 4px; }
 }
+
+.funding-actions[hidden], .funding-actions [hidden], .deposit-launch-status[hidden] { display: none; }
+
+.wallet-view-switch[hidden] { display: none; }
+.wallet-heading:has(.wallet-view-switch[hidden]) { justify-content: flex-end; margin-bottom: 0; }
