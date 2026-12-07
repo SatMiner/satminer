@@ -70,6 +70,7 @@ export function createMiningLedger({
   initialReserve = INITIAL_RESERVE,
   maxAccounts = 64,
   maxRequests = 512,
+  idleAccountMs = 0,
   queueMs = 2_500,
   tickMs = 440,
   clock = Date.now,
@@ -81,6 +82,7 @@ export function createMiningLedger({
   for (const number of [maxAccounts, maxRequests, queueMs, tickMs]) {
     if (!Number.isSafeInteger(number) || number < 1) throw new RangeError('Invalid mining ledger limits.');
   }
+  if (!Number.isSafeInteger(idleAccountMs) || idleAccountMs < 0) throw new RangeError('Invalid account lifetime.');
   assertU64(initialReserve, 'initial reserve');
   assertU64(initialBalance, 'initial balance');
   // Each simulation has a virtual upper bound. The actual shared reserve is
@@ -100,8 +102,8 @@ export function createMiningLedger({
     return latestTime;
   }
 
-  function makeRecord(session, requests, dueAt) {
-    return { session, state: session.snapshot, requests, dueAt };
+  function makeRecord(session, requests, dueAt, lastActionAt) {
+    return { session, state: session.snapshot, requests, dueAt, lastActionAt };
   }
 
   function reconcile(book) {
@@ -120,8 +122,8 @@ export function createMiningLedger({
       schema: 1,
       configuration,
       time: appliedTime,
-      accounts: Array.from(book, ([key, { session, requests, dueAt }]) => [
-        key, { session: JSON.parse(session.serialize()), requests: [...requests], dueAt },
+      accounts: Array.from(book, ([key, { session, requests, dueAt, lastActionAt }]) => [
+        key, { session: JSON.parse(session.serialize()), requests: [...requests], dueAt, lastActionAt },
       ]),
     });
     try { await persist(contents); }
@@ -157,7 +159,9 @@ export function createMiningLedger({
             interrupted = true;
             session.recoverInterrupted('Server restarted. Open practice positions were refunded.');
           }
-          recovered.set(key, makeRecord(session, requests, null));
+          const lastActionAt = value.lastActionAt ?? data.time;
+          if (!Number.isSafeInteger(lastActionAt) || lastActionAt < 0 || lastActionAt > data.time) throw new Error('Invalid saved practice activity time.');
+          recovered.set(key, makeRecord(session, requests, null, lastActionAt));
         }
         reconcile(recovered);
         if (interrupted) await save(recovered);
@@ -220,10 +224,29 @@ export function createMiningLedger({
     };
   }
 
-  function requireAccount(token) {
+  function expired(record, time) {
+    return idleAccountMs > 0 && !record.state.pending && time - record.lastActionAt >= idleAccountMs;
+  }
+
+  function removeExpired(time) {
+    const book = new Map(accounts);
+    if (!idleAccountMs) return book;
+    let { availableCapacity } = reconcile(book);
+    for (const [key, record] of book) {
+      if (!expired(record, time)) continue;
+      const startingCreditDifference = initialBalance - record.state.balance;
+      if (startingCreditDifference > availableCapacity) continue;
+      availableCapacity -= startingCreditDifference;
+      book.delete(key);
+    }
+    return book;
+  }
+
+  function requireAccount(token, time) {
     if (typeof token !== 'string' || !tokenPattern.test(token)) throw fault(401, 'Unknown practice account.');
     const key = accountKey(token);
-    if (!accounts.has(key)) throw fault(401, 'Unknown practice account.');
+    const record = accounts.get(key);
+    if (!record || expired(record, time)) throw fault(401, 'Unknown or expired practice account.');
     return key;
   }
 
@@ -244,7 +267,7 @@ export function createMiningLedger({
           settlePositions(session);
           dueAt = session.hasPending ? dueAt + tickMs : null;
         }
-        changed.set(key, makeRecord(session, record.requests, dueAt));
+        changed.set(key, makeRecord(session, record.requests, dueAt, record.lastActionAt));
       }
       if (changed.size) {
         const book = new Map([...accounts, ...changed]);
@@ -260,22 +283,27 @@ export function createMiningLedger({
   }
 
   return {
+    ready() {
+      return run(async () => ({ serverTime: now() }));
+    },
+
     open() {
-      return run(async () => {
-        if (accounts.size >= maxAccounts) throw fault(429, 'The practice ledger has reached its account limit.');
+      return run(async (time) => {
+        const book = removeExpired(time);
+        if (book.size >= maxAccounts) throw fault(429, 'The practice ledger has reached its account limit.');
         const token = randomBytes(32).toString('hex');
         const key = accountKey(token);
         if (accounts.has(key)) throw fault(503, 'Unable to allocate a practice account.');
         const session = new PracticeSession(sessionOptions);
-        const record = makeRecord(session, new Map(), null);
-        await save(new Map(accounts).set(key, record));
+        const record = makeRecord(session, new Map(), null, time);
+        await save(book.set(key, record));
         return { token, snapshot: view(record) };
       });
     },
 
     read(token) {
       return run(async (time) => {
-        const key = requireAccount(token);
+        const key = requireAccount(token, time);
         await advanceDue(time, key);
         return view(accounts.get(key));
       });
@@ -283,7 +311,7 @@ export function createMiningLedger({
 
     act(token, input) {
       return run(async (time) => {
-        const key = requireAccount(token);
+        const key = requireAccount(token, time);
         const { command, retainUntil } = parseAction(input);
         await advanceDue(time, key);
         const current = accounts.get(key);
@@ -315,7 +343,7 @@ export function createMiningLedger({
             session.reset({ preserveRoundSequence: true });
           }
           requests.set(command.requestId, { fingerprint: mark, retainUntil });
-          record = makeRecord(session, requests, dueAt);
+          record = makeRecord(session, requests, dueAt, time);
           book = new Map(accounts).set(key, record);
           reconcile(book);
         } catch (cause) {

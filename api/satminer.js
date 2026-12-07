@@ -1,5 +1,10 @@
 import { createBitcoinReader, createBitcoinTransactionReader } from '../server/bitcoin-network.mjs';
+import { loadPracticeGatewayConfig, servePracticeGateway } from '../server/practice-gateway.mjs';
 import { createWbtcPriceReader } from '../server/wbtc-price.mjs';
+
+let practiceGateway;
+try { practiceGateway = loadPracticeGatewayConfig(); }
+catch { /* A misconfigured practice origin must not disable the public feeds. */ }
 
 const feeds = new Map([
   ['bitcoin', {
@@ -28,8 +33,12 @@ export default async function handler(request, response) {
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   response.setHeader('Cache-Control', 'no-store');
   const view = request.query?.view ?? new URL(request.url, 'http://localhost').searchParams.get('view');
+  if (typeof view === 'string' && view.startsWith('practice-')) {
+    await servePracticeGateway(request, response, view, practiceGateway);
+    return;
+  }
   if (view === 'practice') {
-    send(response, request.method, 503, { message: 'Hosted practice uses a browser balance. The shared server ledger is unavailable.' });
+    send(response, request.method, 503, { message: 'Practice activity is unavailable.' });
     return;
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -38,7 +47,7 @@ export default async function handler(request, response) {
     return;
   }
   if (view === 'health') {
-    send(response, request.method, 200, { ok: true, product: 'SatMiner', liveEnabled: false, practiceMode: 'local' });
+    send(response, request.method, 200, { ok: true, product: 'SatMiner', liveEnabled: false, practiceMode: practiceGateway ? 'server' : 'local' });
     return;
   }
   const feed = feeds.get(view);

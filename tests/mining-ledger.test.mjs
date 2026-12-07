@@ -68,6 +68,26 @@ test('session and request limits fail closed while existing requests can still r
   assert.equal(replay.round.rigs.B.phase, 'ready');
 });
 
+test('expiration reclaims inactive practice sessions on admission without dropping open positions', async (t) => {
+  const f = fixture(t, { maxAccounts: 1, idleAccountMs: 2_000 });
+  let ledger = f.openLedger();
+  const { token, snapshot } = await ledger.open();
+  await ledger.act(token, commit(snapshot.nextRound, position('A')));
+  f.advance(2_001);
+  assert.ok((await ledger.read(token)).pending);
+  await assert.rejects(ledger.open(), { status: 429 });
+  await ledger.close();
+
+  ledger = f.openLedger();
+  assert.ok(Number.isSafeInteger((await ledger.ready()).serverTime));
+  await assert.rejects(ledger.read(token), { status: 401 });
+  const fresh = await ledger.open();
+  assert.notEqual(fresh.token, token);
+  assert.equal(fresh.snapshot.balance, INITIAL_BALANCE);
+  assert.equal(fresh.snapshot.reserve, snapshot.reserve);
+  assert.equal(fresh.snapshot.liability, 0n);
+});
+
 test('parallel retries commit both positions exactly once and bind the request ID to its inputs', async (t) => {
   const ledger = fixture(t).openLedger();
   const { token, snapshot } = await ledger.open();

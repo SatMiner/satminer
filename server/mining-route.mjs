@@ -2,11 +2,14 @@ const COOKIE = 'satminer_practice';
 const TOKEN = /^[a-f0-9]{64}$/;
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i;
 const JSON_TYPE = /^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i;
+const EXPIRING_REQUEST_ID = /^(\d{13})\.[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const MAX_BODY_BYTES = 2048;
 
-function sameOrigin(request) {
+function sameOrigin(request, publicOrigin) {
   const { host, origin, 'sec-fetch-site': site } = request.headers;
-  if (!LOCAL_HOST.test(host ?? '') || (site && site !== 'same-origin' && site !== 'none')) return false;
+  if (site && site !== 'same-origin' && site !== 'none') return false;
+  if (publicOrigin) return origin ? origin === publicOrigin : request.method === 'GET';
+  if (!LOCAL_HOST.test(host ?? '')) return false;
   if (!origin) return request.method === 'GET';
   return origin === `http://${host.toLowerCase()}`;
 }
@@ -43,7 +46,7 @@ function reject(response, status, message) {
   response.end(JSON.stringify({ message }));
 }
 
-export async function serveMiningLedger(request, response, path, ledger) {
+export async function serveMiningLedger(request, response, path, ledger, { publicOrigin, authorizeSessionOpen } = {}) {
   const method = path === '/api/practice/ledger' ? 'GET' : 'POST';
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   response.setHeader('Vary', 'Cookie');
@@ -53,7 +56,7 @@ export async function serveMiningLedger(request, response, path, ledger) {
     reject(response, 405, 'Method not allowed.');
     return;
   }
-  if (!sameOrigin(request)) {
+  if (!sameOrigin(request, publicOrigin)) {
     request.resume();
     reject(response, 403, 'Same-origin practice requests only.');
     return;
@@ -88,13 +91,27 @@ export async function serveMiningLedger(request, response, path, ledger) {
         catch (error) { if (error.status !== 401) throw error; }
       }
       if (!snapshot) {
+        const retryAfter = authorizeSessionOpen?.(request) ?? 0;
+        if (retryAfter > 0) {
+          response.setHeader('Retry-After', String(retryAfter));
+          reject(response, 429, 'Too many new practice sessions. Try again shortly.');
+          return;
+        }
         const opened = await ledger.open();
-        response.setHeader('Set-Cookie', `${COOKIE}=${opened.token}; HttpOnly; SameSite=Strict; Path=/api/practice/ledger; Max-Age=2592000`);
+        const secure = publicOrigin ? '; Secure' : '';
+        response.setHeader('Set-Cookie', `${COOKIE}=${opened.token}; HttpOnly; SameSite=Strict; Path=/api/practice/ledger; Max-Age=2592000${secure}`);
         snapshot = opened.snapshot;
       }
     } else if (!token) { reject(response, 401, 'Open a server practice session first.'); return; }
     else if (method === 'GET') snapshot = await ledger.read(token);
-    else snapshot = await ledger.act(token, input);
+    else {
+      const expiry = publicOrigin && typeof input.requestId === 'string' && EXPIRING_REQUEST_ID.exec(input.requestId);
+      if (publicOrigin && (!expiry || Number(expiry[1]) !== input.expiresAt)) {
+        reject(response, 400, 'Hosted practice actions require a timestamped request ID.');
+        return;
+      }
+      snapshot = await ledger.act(token, input);
+    }
     response.end(JSON.stringify({ snapshot, serverTime: snapshot.serverTime }, (_, value) => (
       typeof value === 'bigint' ? value.toString() : value
     )));

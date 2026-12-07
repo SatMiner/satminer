@@ -20,7 +20,7 @@ const drawerTitles = { miners: 'Live miners', receipts: 'Receipts', treasury: 'T
 const mode = new URLSearchParams(location.search).get('mode');
 const browserPracticeDefault = document.body.dataset.practiceMode === 'local';
 const localMode = mode === 'local' || (browserPracticeDefault && mode !== 'server');
-const activityEnabled = !browserPracticeDefault;
+const activityEnabled = !browserPracticeDefault && document.body.dataset.practiceActivity !== 'off';
 const connectingState = { balance: 0n, reserve: 0n, liability: 0n, availableCapacity: 0n, round: null, history: [] };
 const inputName = localMode ? 'local input' : 'server input';
 let selected = 'A';
@@ -256,7 +256,7 @@ function render() {
   const currentState = session.snapshot;
   const state = currentState ?? connectingState, current = rig(state), round = state.round;
   const available = localMode || session.available;
-  const disconnected = !localMode && ['offline', 'reconciling', 'expired'].includes(session.status);
+  const disconnected = !localMode && ['offline', 'busy', 'reconciling', 'expired'].includes(session.status);
   const activeIds = ids.filter((id) => round?.rigs[id].phase === 'active');
   const globalActive = activeIds.length > 0;
   const displayPhase = globalActive ? 'active' : current.phase;
@@ -310,6 +310,7 @@ function render() {
   const serverMessage = localMode ? '' : ({
     connecting: 'Connecting to practice server…',
     offline: 'Practice server unavailable. Reconnecting…',
+    busy: 'Practice server is busy. Retrying when space opens…',
     syncing: 'Checking current round…',
     reconciling: 'Checking whether your last action went through…',
     expired: 'Practice session expired. Reconnect to continue.',
@@ -329,7 +330,7 @@ function render() {
     }
     milestoneKey = key;
   } else delete stageStatus.dataset.milestone;
-  $('ledger-retry').hidden = !disconnected;
+  $('ledger-retry').hidden = !disconnected || session.status === 'busy';
   $('mode-status').dataset.connection = localMode ? 'local' : session.status;
   const receipt = $('readout-receipt');
   receipt.hidden = !current.receiptId;
@@ -601,7 +602,7 @@ for (const tab of document.querySelectorAll('[data-panel]')) {
   tab.addEventListener('keydown', (event) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const panels = [...document.querySelectorAll('[data-panel]')].map((node) => node.dataset.panel);
+    const panels = [...document.querySelectorAll('[data-panel]:not([hidden])')].map((node) => node.dataset.panel);
     const index = panels.indexOf(tab.dataset.panel);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? panels.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + panels.length) % panels.length;
     openDrawer(panels[next]);

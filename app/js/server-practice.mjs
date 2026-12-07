@@ -39,6 +39,7 @@ export class ServerPractice {
   #timer;
   #bootstrapped = false;
   #offset = 0;
+  #nextConnectionAttempt = 0;
   #onChange;
   #onResult;
 
@@ -98,16 +99,19 @@ export class ServerPractice {
       await this.#submit();
       return;
     }
+    if (Date.now() < this.#nextConnectionAttempt) { this.#schedule(); return; }
     const controller = new AbortController();
     this.#reading = controller;
     try {
       const snapshot = await this.#request(this.#bootstrapped ? '' : '/session', this.#bootstrapped ? undefined : {}, controller.signal);
       if (controller.signal.aborted) return;
       this.#bootstrapped = true;
+      this.#nextConnectionAttempt = 0;
       this.#receive(snapshot, 'connected');
     } catch (cause) {
       if (controller.signal.aborted) return;
-      this.#receive(this.snapshot, cause.status === 401 ? 'expired' : 'offline');
+      if (cause.status === 429) this.#nextConnectionAttempt = Date.now() + (cause.retryAfterMs || 15000);
+      this.#receive(this.snapshot, cause.status === 401 ? 'expired' : cause.status === 429 ? 'busy' : 'offline');
     } finally {
       this.#reading = null;
       if (!controller.signal.aborted) this.#schedule();
@@ -165,8 +169,8 @@ export class ServerPractice {
   #schedule() {
     if (document.hidden || this.status === 'expired') return;
     const busyRound = ['queued', 'active'].includes(this.snapshot?.round?.phase);
-    const delay = this.status === 'syncing' ? 0 : this.status !== 'connected' ? 1500 : busyRound ? 180 : 1000;
-    this.#timer = setTimeout(() => void this.refresh(), delay);
+    const delay = this.status === 'syncing' ? 0 : this.status !== 'connected' ? 1500 : busyRound ? 180 : 4000;
+    this.#timer = setTimeout(() => void this.refresh(), Math.max(delay, this.#nextConnectionAttempt - Date.now()));
   }
 
   async #request(path, body, cancellation) {
@@ -180,7 +184,10 @@ export class ServerPractice {
     });
     if (response.status >= 400 && response.status < 500) {
       const data = await response.json().catch(() => null);
-      throw new LedgerRejection(response.status, typeof data?.message === 'string' ? data.message : 'The practice server declined this request.');
+      const rejection = new LedgerRejection(response.status, typeof data?.message === 'string' ? data.message : 'The practice server declined this request.');
+      const delay = response.headers.get('retry-after');
+      if (/^\d{1,4}$/.test(delay ?? '')) rejection.retryAfterMs = Number(delay) * 1000;
+      throw rejection;
     }
     if (!response.ok) throw new Error('Practice server unavailable.');
     const data = JSON.parse(await response.text(), (key, value) => {

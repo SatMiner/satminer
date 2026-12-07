@@ -26,7 +26,9 @@ Both positions share the same round. The server checks maximum payouts against t
 
 ## Hosting
 
-`node scripts/build-vercel.mjs` builds the public files. Vercel serves the clean page URLs and read-only Bitcoin and WBTC data. The hosted console uses explicitly labeled browser practice. A durable ledger host is required for public server-backed practice.
+`node scripts/build-vercel.mjs` builds the public files. Vercel serves read-only Bitcoin and WBTC data and relays practice round requests to a single durable ledger writer. Hosted rounds use simulated WBTC. The console keeps browser practice available explicitly at `/mine?mode=local`.
+
+Run `node server/practice-origin.mjs` on the durable host behind HTTPS with `SATMINER_LEDGER_FILE` set to an absolute path on persistent storage. Configure `SATMINER_PRACTICE_ORIGIN` and the same dedicated `SATMINER_PRACTICE_KEY` as a sensitive Vercel environment variable. Keep the key and ledger out of the source tree. Hosted practice sessions expire after 24 hours without an accepted action. Commit and Extract acknowledge a ledger write and do not wait for chain confirmations. The 2.5-second commitment window still determines when the round starts.
 
 The Bitcoin cube and grid display the selected block hash from [mempool.space](https://mempool.space/docs/api/rest). The transaction sample and WBTC price feed have separate read-only APIs. Neither can affect commitments, extractions or practice outcomes.
 

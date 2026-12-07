@@ -6,6 +6,7 @@
   "outputDirectory": ".vercel-static",
   "cleanUrls": true,
   "trailingSlash": false,
+  "regions": ["iad1"],
   "functions": { "api/satminer.js": { "maxDuration": 10 } },
   "headers": [
     {
@@ -22,7 +23,10 @@
     { "source": "/api/bitcoin/transactions", "destination": "/api/satminer?view=transactions" },
     { "source": "/api/wbtc/price", "destination": "/api/satminer?view=price" },
     { "source": "/api/release", "destination": "/deployment.json" },
-    { "source": "/api/practice/:path*", "destination": "/api/satminer?view=practice" },
+    { "source": "/api/practice/ledger", "destination": "/api/satminer?view=practice-read" },
+    { "source": "/api/practice/ledger/session", "destination": "/api/satminer?view=practice-session" },
+    { "source": "/api/practice/ledger/actions", "destination": "/api/satminer?view=practice-action" },
+    { "source": "/api/practice/activity", "destination": "/api/satminer?view=practice" },
     { "source": "/health", "destination": "/api/satminer?view=health" }
   ]
 }
