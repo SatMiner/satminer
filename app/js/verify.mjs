@@ -75,4 +75,6 @@ async function verify(event) {
 fill(Object.fromEntries(fields.map((name) => [name, params.get(name)])));
 form.addEventListener('input', () => show('ready', 'Ready to verify', 'Check the updated inputs to recompute the outcome.'));
 form.addEventListener('submit', verify);
-document.getElementById('load-example').addEventListener('click', () => { fill(example); form.requestSubmit(); });
+const exampleButton = document.getElementById('load-example');
+exampleButton.addEventListener('click', () => { fill(example); form.requestSubmit(); });
+exampleButton.disabled = false;
