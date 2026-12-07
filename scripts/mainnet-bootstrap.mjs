@@ -113,13 +113,16 @@ export async function planMainnetBootstrap({ connection, command = 'status', pro
   check(!initialized || (backing && backing.amount >= accounted && accounted >= houseFree), 'Vault backing does not match recorded balances.');
   const paused = initialized ? Boolean(data[145]) : null;
   const settlementLamports = settlementInfo?.lamports ?? 0;
-  const [minimumConfigRent, minimumAtaRent, programRent, programDataRent] = await Promise.all([
+  check([payerInfo, adminInfo, settlementInfo, configInfo, vaultInfo].every((info) =>
+    !info || (Number.isSafeInteger(info.lamports) && info.lamports >= 0)), 'Invalid finalized SOL balance.');
+  const [minimumConfigRent, minimumAtaRent, programRent, programDataRent, systemRent] = await Promise.all([
     connection.getMinimumBalanceForRentExemption(configBytes, 'finalized'),
     connection.getMinimumBalanceForRentExemption(ACCOUNT_SIZE, 'finalized'),
     connection.getMinimumBalanceForRentExemption(36, 'finalized'),
     connection.getMinimumBalanceForRentExemption(artifactBytes + 45, 'finalized'),
+    connection.getMinimumBalanceForRentExemption(0, 'finalized'),
   ]);
-  check([minimumConfigRent, minimumAtaRent, programRent, programDataRent].every((value) => Number.isSafeInteger(value) && value > 0),
+  check([minimumConfigRent, minimumAtaRent, programRent, programDataRent, systemRent].every((value) => Number.isSafeInteger(value) && value > 0),
     'Invalid finalized rent quote.');
   const configRent = initialized ? 0 : Math.max(0, minimumConfigRent - (configInfo?.lamports ?? 0));
   const ataRent = backing ? 0 : Math.max(0, minimumAtaRent - (vaultInfo?.lamports ?? 0));
@@ -133,18 +136,20 @@ export async function planMainnetBootstrap({ connection, command = 'status', pro
     },
     vaultWbtcAtoms: (backing?.amount ?? 0n).toString(), accountedWbtcAtoms: accounted.toString(),
     houseFreeWbtcAtoms: houseFree.toString(), requiredHouseFreeWbtcAtoms: houseFloor.toString(),
-    requiredSettlementLamports: settlementFeeFloor, configRentLamports: configRent, vaultAtaRentLamports: ataRent,
+    requiredSettlementLamports: settlementFeeFloor, initialSettlementFundingLamports: Math.max(systemRent, settlementFeeFloor),
+    configRentLamports: configRent, vaultAtaRentLamports: ataRent,
     exactSizeDeploymentRentLamports: programRent + programDataRent,
   };
   if (command === 'status') return status;
   check(deployed, 'The pinned production program must be deployed and verified before preparing instructions.');
+  const canSpend = (balance, debit) => balance === debit || balance - debit >= systemRent;
   const meta = (pubkey, isWritable = false, isSigner = false) => ({ pubkey, isWritable, isSigner });
   const instruction = (data, keys) => new TransactionInstruction({ programId: program, data: Buffer.from(data), keys });
   let instructions;
   if (command === 'init') {
     check(!initialized, 'The vault is already initialized. Use status to review its state.');
     check(upgrade.equals(admin), 'Initialization must use the current program upgrade authority as vault admin.');
-    check(status.wallets.adminLamports >= configRent, 'The vault admin needs enough SOL to fund config rent.');
+    check(!configRent || canSpend(status.wallets.adminLamports, configRent), 'The vault admin needs enough SOL to fund config rent.');
     instructions = [createAssociatedTokenAccountIdempotentInstruction(payer, vault, config, mint),
       instruction([0], [meta(admin, true, true), meta(config, true), meta(mint), meta(vault),
         meta(SystemProgram.programId), meta(programData), meta(settlement, false, true)])];
@@ -172,10 +177,13 @@ export async function planMainnetBootstrap({ connection, command = 'status', pro
   if (multisigAdmin) return { ...unsigned, execution: 'multisig-instructions' };
   const commitment = { commitment: 'finalized', minContextSlot: context.slot };
   const lifetime = await connection.getLatestBlockhash(commitment);
+  assertPublicKey(lifetime.blockhash, 'recent blockhash');
+  check(Number.isSafeInteger(lifetime.lastValidBlockHeight) && lifetime.lastValidBlockHeight > 0, 'Invalid finalized blockhash lifetime.');
   const message = new TransactionMessage({ payerKey: payer, recentBlockhash: lifetime.blockhash, instructions }).compileToV0Message();
   const { value: feeLamports } = await connection.getFeeForMessage(message, 'finalized');
   check(Number.isSafeInteger(feeLamports) && feeLamports > 0, 'Unable to estimate the fee for the finalized blockhash.');
-  check(status.wallets.payerLamports >= feeLamports + (command === 'init' ? ataRent : 0), 'The fee payer needs enough SOL for the fee and any ATA rent.');
+  check(canSpend(status.wallets.payerLamports, feeLamports + (command === 'init' ? ataRent : 0)),
+    'The fee payer needs enough SOL for fees and any ATA rent. Its remaining balance must be zero or rent-exempt.');
   return { ...unsigned, execution: 'unsigned-transaction', transactionBase64: Buffer.from(new VersionedTransaction(message).serialize()).toString('base64'),
     recentBlockhash: lifetime.blockhash, lastValidBlockHeight: lifetime.lastValidBlockHeight, feeLamports,
     requiredSigners: message.staticAccountKeys.slice(0, message.header.numRequiredSignatures).map((key) => key.toBase58()) };
