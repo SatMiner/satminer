@@ -1,9 +1,8 @@
 import { assertPublicKey, WBTC_MINT } from '/lib/wbtc.mjs';
 import { observeSolanaWallets } from './standard-wallets.mjs';
+import { SWAP_ASSETS, executeSwap, formatSwapUnits, parseSwapAmount, requestSwapQuote, signSwap, swapSignature } from './wbtc-swap.mjs';
 
 const MAINNET = 'solana:mainnet';
-const SOL = 'So11111111111111111111111111111111111111112';
-const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const EXCLUDED_ACCOUNT_DIGEST = 'bec25d2f90a17d738d4a684493e16e1fded81c07830226e8432176601ee45f85';
 const appUrl = 'https://satminer.io/mine';
 const element = (id) => document.getElementById(id);
@@ -13,23 +12,59 @@ const closeButton = element('wallet-close');
 const walletList = element('wallet-list');
 const status = element('wallet-status');
 const walletAddress = element('wallet-address');
+const title = element('wallet-title');
+const form = element('wallet-swap-form');
+const amountInput = element('wallet-swap-amount');
+const assetInput = element('wallet-swap-asset');
+const submit = element('wallet-swap-submit');
+const swapStatus = element('wallet-swap-status');
+const transactionLink = element('wallet-swap-transaction');
 let wallets = [];
 let wallet;
+let account;
 let unsubscribe;
 let pending = false;
 let version = 0;
+let view = 'wallet';
+let resumeSwap = false;
+let quote;
+let quoteTimer;
+let quoting;
+let swapStage = 'entry';
+let dialogOpen = 0;
+
+function renderIcon(node, provider) {
+  node.textContent = provider.name.trim().charAt(0).toUpperCase();
+  const icon = provider.icon;
+  if (typeof icon !== 'string' || icon.length > 150_000 || !/^data:image\/(?:svg\+xml|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(icon)) return;
+  const image = new Image(32, 32);
+  image.alt = '';
+  image.onload = () => node.replaceChildren(image);
+  image.src = icon;
+}
 
 function showStatus(message = '') {
   status.textContent = message;
-  status.hidden = !message;
+  status.hidden = view === 'swap' || !message;
 }
 
 function renderWallets() {
   const selected = walletList.contains(document.activeElement) ? document.activeElement.dataset.wallet : null;
   walletList.replaceChildren(...wallets.map((provider) => {
     const button = document.createElement('button');
+    const icon = document.createElement('span');
+    icon.className = 'wallet-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    renderIcon(icon, provider);
+    const name = document.createElement('span');
+    name.className = 'wallet-option-name';
+    name.textContent = provider.name;
+    name.title = provider.name;
+    const arrow = document.createElement('span');
+    arrow.className = 'wallet-option-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    button.append(icon, name, arrow);
     button.type = 'button';
-    button.textContent = provider.name;
     button.dataset.wallet = provider.name;
     button.disabled = pending;
     button.addEventListener('click', () => connect(provider));
@@ -47,32 +82,39 @@ function clearAccount() {
   unsubscribe?.();
   unsubscribe = undefined;
   wallet = undefined;
+  account = undefined;
   walletAddress.textContent = '';
+  walletAddress.removeAttribute('title');
   element('wallet-name').textContent = '';
-  element('wallet-connected').hidden = true;
-  element('wallet-connect').hidden = false;
   trigger.removeAttribute('data-connected');
   trigger.setAttribute('aria-label', 'Wallet');
+  if (swapStage === 'entry' || swapStage === 'review') clearQuote();
+  renderView();
 }
 
 async function showAccount(provider, accounts) {
   const update = ++version;
-  // Clear the previous account while checking a wallet account change.
+  // Discard an order as soon as its signer may have changed.
+  account = undefined;
+  if (swapStage === 'entry' || swapStage === 'review') clearQuote();
   walletAddress.textContent = '';
+  renderView();
   try {
-    const account = accounts?.find((item) => item.chains?.includes(MAINNET));
-    const address = assertPublicKey(account?.address);
+    const selected = accounts?.find((item) => item.chains?.includes(MAINNET));
+    const address = assertPublicKey(selected?.address);
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address));
     const digest = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
     if (wallet !== provider || version !== update) return;
     if (digest === EXCLUDED_ACCOUNT_DIGEST) throw new Error('Excluded account');
+    account = selected;
     element('wallet-name').textContent = provider.name;
-    walletAddress.textContent = address;
-    element('wallet-connect').hidden = true;
-    element('wallet-connected').hidden = false;
+    renderIcon(element('wallet-account-icon'), provider);
+    walletAddress.textContent = shortAddress(address);
+    walletAddress.title = address;
     trigger.setAttribute('data-connected', '');
     trigger.setAttribute('aria-label', 'Connected wallet');
     showStatus();
+    renderView();
   } catch {
     if (wallet !== provider || version !== update) return;
     clearAccount();
@@ -94,23 +136,206 @@ async function connect(provider) {
       if (wallet === provider && change.accounts) void showAccount(provider, change.accounts);
     });
     await showAccount(provider, accounts);
+    if (account && resumeSwap) {
+      resumeSwap = false;
+      openSwap();
+    }
   } catch {
     clearAccount();
     showStatus('Couldn’t connect. Unlock your wallet and try again.');
   } finally {
     pending = false;
     renderWallets();
-    if (dialog.open && document.activeElement === closeButton) {
-      (wallet ? element('wallet-disconnect') : walletList.querySelector('button'))?.focus();
+    if (dialog.open && view === 'wallet' && document.activeElement === closeButton) {
+      (account ? element('wallet-disconnect') : walletList.querySelector('button'))?.focus();
     }
   }
 }
 
-for (const [id, sell] of [['wallet-swap-sol', SOL], ['wallet-swap-usdc', USDC]]) {
-  const swap = new URL('https://jup.ag/');
-  swap.search = new URLSearchParams({ buy: WBTC_MINT, sell });
-  element(id).href = swap.href;
+const shortAddress = (address) => address.slice(0, 6) + '…' + address.slice(-5);
+
+function renderView() {
+  const swapping = view === 'swap';
+  title.textContent = swapping ? 'Get WBTC' : account ? 'Your wallet' : 'Connect wallet';
+  element('wallet-back').hidden = !swapping;
+  element('wallet-connect').hidden = swapping || Boolean(account);
+  element('wallet-connected').hidden = swapping || !account;
+  element('wallet-funding').hidden = swapping;
+  element('wallet-footnote').hidden = swapping;
+  status.hidden = swapping || !status.textContent;
+  form.hidden = !swapping;
+  const addressNote = element('wallet-swap-account');
+  addressNote.hidden = !account;
+  addressNote.textContent = account ? `${wallet.name} · ${shortAddress(account.address)}` : '';
+  const editable = swapStage === 'entry' || swapStage === 'review';
+  amountInput.disabled = assetInput.disabled = !editable;
+  submit.disabled = Boolean(quoting) || swapStage === 'signing' || swapStage === 'submitting';
+  submit.textContent = {
+    entry: quoting ? 'Getting quote…' : account ? 'Review swap' : 'Connect wallet',
+    review: 'Approve swap',
+    signing: 'Approve in your wallet…',
+    submitting: 'Confirming swap…',
+    done: 'Done',
+    unknown: 'Done',
+  }[swapStage];
 }
+
+function showSwapStatus(message = '', tone = '') {
+  swapStatus.textContent = message;
+  swapStatus.hidden = !message;
+  swapStatus.dataset.tone = tone;
+}
+
+function clearQuote(message) {
+  quoting?.abort();
+  quoting = undefined;
+  clearTimeout(quoteTimer);
+  quote = undefined;
+  swapStage = 'entry';
+  element('wallet-swap-receive-label').textContent = 'Estimated receive';
+  element('wallet-swap-receive').textContent = '—';
+  element('wallet-quote-details').hidden = true;
+  transactionLink.hidden = true;
+  transactionLink.removeAttribute('href');
+  showSwapStatus(message);
+  renderView();
+}
+
+function openSwap() {
+  view = 'swap';
+  renderView();
+  if (dialog.open) (swapStage === 'entry' ? amountInput : submit).focus();
+}
+
+function showWallet() {
+  view = 'wallet';
+  resumeSwap = false;
+  renderView();
+}
+
+async function reviewSwap() {
+  const signer = wallet?.features['solana:signTransaction'];
+  if (typeof signer?.signTransaction !== 'function' || !account.features?.includes('solana:signTransaction')) {
+    showSwapStatus('This wallet can connect. Choose a wallet that supports Solana swap approval to continue.');
+    return;
+  }
+  try {
+    const asset = SWAP_ASSETS[assetInput.value];
+    const amount = parseSwapAmount(amountInput.value, asset.decimals);
+    const controller = new AbortController();
+    quoting = controller;
+    const timeout = setTimeout(() => controller.abort('timeout'), 12_000);
+    renderView();
+    showSwapStatus();
+    try {
+      const next = await requestSwapQuote({ asset, amount, address: account.address, signal: controller.signal });
+      if (quoting !== controller) return;
+      quote = next;
+      swapStage = 'review';
+      element('wallet-swap-receive').textContent = formatSwapUnits(next.received, 8);
+      element('wallet-swap-minimum').textContent = formatSwapUnits(next.minimum, 8) + ' WBTC';
+      element('wallet-swap-fees-row').hidden = next.fees === null;
+      if (next.fees !== null) element('wallet-swap-fees').textContent = formatSwapUnits(next.fees, 9) + ' SOL';
+      element('wallet-swap-rate-row').hidden = next.feeBps === null;
+      if (next.feeBps !== null) element('wallet-swap-rate').textContent = formatSwapUnits(next.feeBps, 2) + '%';
+      element('wallet-quote-details').hidden = false;
+      quoteTimer = setTimeout(() => {
+        if (swapStage === 'review') clearQuote('Quote expired. Review a fresh quote.');
+      }, next.expires - Date.now());
+    } catch (error) {
+      if (quoting !== controller) return;
+      showSwapStatus(controller.signal.aborted ? 'Quote timed out. Try again.' : (error instanceof TypeError ? 'Unable to reach Jupiter. Try again.' : error.message));
+    } finally {
+      clearTimeout(timeout);
+      if (quoting === controller) quoting = undefined;
+      renderView();
+    }
+  } catch (error) {
+    showSwapStatus(error.message);
+    amountInput.focus();
+  }
+}
+
+function showTransaction(signature) {
+  if (!signature) return;
+  transactionLink.href = `https://explorer.solana.com/tx/${signature}`;
+  transactionLink.hidden = false;
+}
+
+async function approveSwap() {
+  const reviewed = quote;
+  const signer = account;
+  const signerVersion = version;
+  const dialogVersion = dialogOpen;
+  if (!reviewed || !signer || Date.now() >= reviewed.expires) {
+    clearQuote('Quote expired. Review a fresh quote.');
+    return;
+  }
+  swapStage = 'signing';
+  renderView();
+  showSwapStatus('Check the amounts in your wallet before approving.', 'info');
+  let signed;
+  try {
+    signed = await signSwap(reviewed, wallet.features['solana:signTransaction'], signer);
+  } catch (error) {
+    const rejected = error?.code === 4001 || /reject|denied|cancel/i.test(error?.message);
+    clearQuote(rejected ? 'Swap cancelled in your wallet.' : 'The wallet couldn’t sign this swap. Review a fresh quote.');
+    return;
+  }
+  if (version !== signerVersion || account !== signer || dialogOpen !== dialogVersion
+    || view !== 'swap' || !dialog.open || Date.now() >= reviewed.expires) {
+    clearQuote('Swap cancelled. Review a fresh quote to continue.');
+    return;
+  }
+  swapStage = 'submitting';
+  showTransaction(swapSignature(signed));
+  renderView();
+  showSwapStatus('Waiting for Solana confirmation. Keep this tab open.', 'info');
+  try {
+    const result = await executeSwap(reviewed, signed);
+    showTransaction(result.signature);
+    if (result.status === 'confirmed') {
+      swapStage = 'done';
+      element('wallet-swap-receive-label').textContent = 'Received';
+      element('wallet-swap-receive').textContent = formatSwapUnits(result.received, 8);
+      showSwapStatus(`Swap confirmed. ${formatSwapUnits(result.received, 8)} WBTC was credited to your wallet.`, 'success');
+      renderView();
+      return;
+    }
+    if (result.status === 'failed') {
+      clearQuote('This swap didn’t complete. Review a fresh quote to try again.');
+      showTransaction(result.signature);
+      return;
+    }
+  } catch {
+    // The network may have accepted the submission before the response was lost.
+  }
+  swapStage = 'unknown';
+  renderView();
+  showSwapStatus('Confirmation is unavailable. Check this swap in your wallet before trying another.');
+}
+
+element('wallet-swap-open').addEventListener('click', openSwap);
+element('wallet-back').addEventListener('click', () => {
+  showWallet();
+  element('wallet-swap-open').focus();
+});
+amountInput.addEventListener('input', () => clearQuote());
+assetInput.addEventListener('change', () => clearQuote());
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (submit.disabled) return;
+  if (swapStage === 'done' || swapStage === 'unknown') { dialog.close(); return; }
+  if (swapStage === 'review') { void approveSwap(); return; }
+  if (!account) {
+    view = 'wallet';
+    resumeSwap = true;
+    renderView();
+    (walletList.querySelector('button') || closeButton).focus();
+    return;
+  }
+  void reviewSwap();
+});
 const ref = encodeURIComponent('https://satminer.io');
 const destination = encodeURIComponent(appUrl);
 element('wallet-phantom').href = `https://phantom.com/ul/browse/${destination}?ref=${ref}`;
@@ -123,7 +348,9 @@ observeSolanaWallets((providers) => {
 });
 trigger.hidden = false;
 trigger.addEventListener('click', () => {
+  dialogOpen++;
   renderWallets();
+  renderView();
   dialog.showModal();
 });
 closeButton.addEventListener('click', () => dialog.close());
@@ -132,7 +359,14 @@ dialog.addEventListener('click', (event) => {
   const bounds = dialog.getBoundingClientRect();
   if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
 });
-dialog.addEventListener('close', () => trigger.focus());
+dialog.addEventListener('close', () => {
+  dialogOpen++;
+  if (swapStage !== 'signing' && swapStage !== 'submitting') {
+    if (swapStage !== 'unknown') clearQuote();
+    showWallet();
+  }
+  trigger.focus();
+});
 element('wallet-disconnect').addEventListener('click', async () => {
   const disconnect = wallet?.features['standard:disconnect'];
   clearAccount();
