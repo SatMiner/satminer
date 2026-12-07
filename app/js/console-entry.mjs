@@ -10,7 +10,7 @@ const mainnetLink = $('mainnet-mode-link');
 const scene = new MiningScene();
 const copy = {
   checking: ['Checking Mainnet', 'Reading the Solana launch status.'],
-  blocked: ['Deposits closed', 'Mining opens once the vault has 0.01 WBTC and the mainnet flows pass verification.'],
+  blocked: ['Deposits closed', 'Creator fees from SatMiner token trades will fund the payout reserve. Mining opens once the vault holds 0.01 WBTC and we verify deposits, settlement, and withdrawals.'],
   offline: ['Mainnet unavailable', 'Launch status couldn’t be verified. We’ll check again automatically.'],
   paused: ['Deposits paused', 'New mainnet deposits are paused.'],
   ready: ['Mainnet ready', 'Check the launch details for access to funded rounds.'],
