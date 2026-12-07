@@ -22,7 +22,7 @@
     <span class="header-product">Mining console</span>
     <div class="mode-status" id="mode-status" title="Simulated WBTC">Server practice</div>
     <div class="header-balance" title="Simulated WBTC balance"><span>Practice balance</span><strong><span id="balance">N/A</span><small>WBTC</small><span class="usd-value" id="usd-balance" data-wbtc-units="100000">(USD unavailable)</span></strong></div>
-    <button type="button" id="wallet-open" class="wallet-open" aria-haspopup="dialog" aria-controls="wallet-dialog" hidden>Wallet</button>
+    <button type="button" id="wallet-open" class="wallet-open" aria-haspopup="dialog" aria-controls="wallet-dialog" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6m14 4h-4a2 2 0 0 0 0 4h4"/></svg>Wallet</button>
     <a class="overview-link" href="/" title="Back to overview" aria-label="Back to SatMiner overview"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10"/></svg><span>Overview</span></a>
     <button type="button" class="mobile-details" data-drawer="receipts" title="Console menu" aria-label="Open console details" aria-controls="console-drawer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="7" cy="5" r="1.6"/><circle cx="13" cy="10" r="1.6"/><circle cx="8" cy="15" r="1.6"/></svg></button>
   </header>
@@ -183,32 +183,65 @@
   </aside>
   <dialog id="wallet-dialog" class="wallet-dialog" aria-labelledby="wallet-title">
     <div class="wallet-heading">
-      <h2 id="wallet-title">Solana wallet</h2>
-      <button type="button" id="wallet-close" class="wallet-close" aria-label="Close wallet">×</button>
+      <button type="button" id="wallet-back" class="wallet-close" aria-label="Back to wallet" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 5-5 5 5 5m-5-5h10"/></svg></button>
+      <h2 id="wallet-title">Connect wallet</h2>
+      <button type="button" id="wallet-close" class="wallet-close" aria-label="Close wallet" autofocus><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg></button>
     </div>
-    <p class="wallet-note">The console uses a practice balance. WBTC you buy stays in your wallet.</p>
-    <section id="wallet-connect" aria-labelledby="wallet-connect-title">
-      <h3 id="wallet-connect-title">Connect a wallet</h3>
+    <section id="wallet-connect" aria-label="Available Solana wallets">
       <div id="wallet-list" class="wallet-list"></div>
-      <p id="wallet-empty" class="wallet-note" hidden>Open SatMiner in your wallet’s browser or use a Solana wallet extension.</p>
+      <div id="wallet-empty" class="wallet-empty" hidden>
+        <strong>No Solana wallet detected</strong>
+        <p class="wallet-note">Use a wallet extension or open SatMiner inside your wallet.</p>
+      </div>
       <div id="wallet-mobile" class="wallet-mobile" hidden>
         <a id="wallet-phantom" rel="noreferrer">Open in Phantom</a>
         <a id="wallet-solflare" rel="noreferrer">Open in Solflare</a>
       </div>
     </section>
     <section id="wallet-connected" class="wallet-account" aria-label="Connected wallet" hidden>
-      <div><strong id="wallet-name"></strong><code id="wallet-address"></code></div>
+      <span id="wallet-account-icon" class="wallet-icon" aria-hidden="true"></span>
+      <div class="wallet-account-details"><strong id="wallet-name"></strong><code id="wallet-address"></code></div>
       <button type="button" id="wallet-disconnect">Disconnect</button>
     </section>
     <p id="wallet-status" class="wallet-status" role="status" hidden></p>
-    <section class="wallet-funding" aria-labelledby="wallet-funding-title">
-      <h3 id="wallet-funding-title">Get WBTC</h3>
-      <div class="wallet-swap">
-        <a id="wallet-swap-sol" target="_blank" rel="noopener noreferrer">Swap SOL <span aria-hidden="true">↗</span></a>
-        <a id="wallet-swap-usdc" target="_blank" rel="noopener noreferrer">Swap USDC <span aria-hidden="true">↗</span></a>
+    <section id="wallet-funding" class="wallet-funding" aria-labelledby="wallet-funding-title">
+      <div class="wallet-funding-heading">
+        <span class="wallet-btc" aria-hidden="true">₿</span>
+        <div>
+          <h3 id="wallet-funding-title">Portal WBTC</h3>
+          <p class="wallet-note">Swap SOL or USDC on Solana.</p>
+        </div>
       </div>
-      <p class="wallet-note">Jupiter shows the quote, fees, and minimum WBTC received before you approve.</p>
+      <button type="button" id="wallet-swap-open" class="wallet-funding-action">Get WBTC <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
     </section>
+    <form id="wallet-swap-form" class="wallet-swap-form" novalidate hidden>
+      <p id="wallet-swap-account" class="wallet-note" hidden></p>
+      <div class="wallet-swap-field">
+        <label for="wallet-swap-amount">You pay</label>
+        <div>
+          <input id="wallet-swap-amount" inputmode="decimal" autocomplete="off" maxlength="22" placeholder="0.00">
+          <select id="wallet-swap-asset" aria-label="Asset to swap">
+            <option value="SOL">SOL</option><option value="USDC">USDC</option>
+          </select>
+        </div>
+      </div>
+      <div class="wallet-swap-field wallet-swap-output">
+        <span id="wallet-swap-receive-label">Estimated receive</span>
+        <div><output id="wallet-swap-receive" for="wallet-swap-amount wallet-swap-asset">—</output><span><span class="wallet-btc" aria-hidden="true">₿</span> WBTC</span></div>
+      </div>
+      <dl id="wallet-quote-details" class="wallet-quote-details" hidden>
+        <div><dt>Minimum received</dt><dd id="wallet-swap-minimum"></dd></div>
+        <div id="wallet-swap-fees-row" hidden><dt>Network fees and account rent</dt><dd id="wallet-swap-fees"></dd></div>
+        <div id="wallet-swap-rate-row" hidden><dt>Swap fee rate</dt><dd id="wallet-swap-rate"></dd></div>
+      </dl>
+      <p id="wallet-swap-status" class="wallet-status" role="status" hidden></p>
+      <div class="wallet-swap-footer">
+        <button type="submit" id="wallet-swap-submit" class="wallet-primary">Connect wallet</button>
+        <a id="wallet-swap-transaction" target="_blank" rel="noopener noreferrer" hidden>View transaction ↗</a>
+        <p class="wallet-note">Routed by Jupiter. Portal WBTC stays in your wallet.</p>
+      </div>
+    </form>
+    <p id="wallet-footnote" class="wallet-footnote">Rounds use simulated WBTC. Purchased WBTC stays in your wallet.</p>
   </dialog>
   <div class="sr-only" role="status" aria-live="polite" id="announcer"></div>
 </body>
