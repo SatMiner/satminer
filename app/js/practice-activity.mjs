@@ -40,8 +40,8 @@ export class PracticeActivity {
     this.request = null;
     this.posts = new Map();
     this.signature = '';
+    this.paused = true;
     if (this.session) {
-      void this.refresh();
       setInterval(() => {
         if (!document.hidden) void this.refresh();
       }, POLL_MS);
@@ -57,7 +57,7 @@ export class PracticeActivity {
   }
 
   update(round) {
-    if (!this.session) return;
+    if (!this.session || this.paused) return;
     if (!round) {
       this.stop();
       this.lastRound = null;
@@ -95,6 +95,12 @@ export class PracticeActivity {
     this.entries.clear();
   }
 
+  setPaused(paused) {
+    if (this.paused === paused) return;
+    this.paused = paused;
+    if (!paused) void this.refresh();
+  }
+
   send(rig, kind, multiplier) {
     const body = JSON.stringify({ session: this.session, rig, round: this.transportRound, kind, multiplier });
     const previous = this.posts.get(rig);
@@ -111,7 +117,7 @@ export class PracticeActivity {
   }
 
   async refresh() {
-    if (!this.session || this.request) return;
+    if (!this.session || this.paused || this.request) return;
     this.request = fetch(endpoint, {
       headers: { 'X-Practice-Session': this.session }, cache: 'no-store', signal: AbortSignal.timeout(3_500),
     });

@@ -42,6 +42,7 @@ export class ServerPractice {
   #nextConnectionAttempt = 0;
   #onChange;
   #onResult;
+  #lifecycle;
 
   constructor(onChange, onResult) {
     this.snapshot = null;
@@ -70,15 +71,25 @@ export class ServerPractice {
   }
 
   start() {
+    if (this.#lifecycle) return;
+    this.#lifecycle = new AbortController();
+    const options = { signal: this.#lifecycle.signal };
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) void this.refresh();
-    });
-    window.addEventListener('online', () => void this.refresh());
+    }, options);
+    window.addEventListener('online', () => void this.refresh(), options);
     void this.refresh();
   }
 
+  pause() {
+    this.#lifecycle?.abort();
+    this.#lifecycle = undefined;
+    this.#reading?.abort();
+    clearTimeout(this.#timer);
+  }
+
   send(command) {
-    if (!this.available) return;
+    if (!this.#lifecycle || !this.available) return;
     const expiresAt = Math.round(this.now + (command.action === 'extract' ? 1800 : 4000));
     this.#pending = {
       ...command,
@@ -94,7 +105,7 @@ export class ServerPractice {
 
   async refresh() {
     clearTimeout(this.#timer);
-    if (this.#reading || this.#sending || this.status === 'expired') return;
+    if (!this.#lifecycle || this.#reading || this.#sending || this.status === 'expired') return;
     if (this.#pending) {
       await this.#submit();
       return;
@@ -114,7 +125,7 @@ export class ServerPractice {
       this.#receive(this.snapshot, cause.status === 401 ? 'expired' : cause.status === 429 ? 'busy' : 'offline');
     } finally {
       this.#reading = null;
-      if (!controller.signal.aborted) this.#schedule();
+      this.#schedule();
     }
   }
 
@@ -167,7 +178,8 @@ export class ServerPractice {
   }
 
   #schedule() {
-    if (document.hidden || this.status === 'expired') return;
+    if (!this.#lifecycle || document.hidden || this.status === 'expired') return;
+    clearTimeout(this.#timer);
     const busyRound = ['queued', 'active'].includes(this.snapshot?.round?.phase);
     const delay = this.status === 'syncing' ? 0 : this.status !== 'connected' ? 1500 : busyRound ? 180 : 4000;
     this.#timer = setTimeout(() => void this.refresh(), Math.max(delay, this.#nextConnectionAttempt - Date.now()));
