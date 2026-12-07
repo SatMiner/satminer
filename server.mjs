@@ -10,11 +10,12 @@ import { createPracticeActivity, servePracticeActivity } from './server/practice
 import { createWbtcPriceReader } from './server/wbtc-price.mjs';
 import { serveWalletStats } from './server/wallet-route.mjs';
 import { createWalletStatsReader } from './server/wallet-stats.mjs';
+import { serveRecovery } from './server/recovery.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp', '.woff2':'font/woff2' };
 const ledgerPaths = new Set(['/api/practice/ledger', '/api/practice/ledger/session', '/api/practice/ledger/actions']);
-const pagePaths = new Set(['/mine', '/brand', '/verify']);
+const pagePaths = new Set(['/mine', '/brand', '/verify', '/recover']);
 export function createAppServer({
   bitcoinReader = createBitcoinReader(),
   bitcoinTransactionReader = createBitcoinTransactionReader(),
@@ -22,6 +23,8 @@ export function createAppServer({
   walletStatsReader = createWalletStatsReader(),
   practiceActivity = createPracticeActivity(),
   miningLedger = createMiningLedger(),
+  recovery,
+  recoveryOrigin,
 } = {}) {
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -30,6 +33,8 @@ export function createAppServer({
     res.setHeader('Cache-Control', 'no-store');
     try {
       const url = new URL(req.url, 'http://localhost');
+      const recoveryOperation = url.pathname.match(/^\/api\/recovery\/([a-z]+)$/)?.[1];
+      if (recoveryOperation) { await serveRecovery(req, res, recoveryOperation, recovery, { publicOrigin: recoveryOrigin }); return; }
       if (url.pathname === '/api/wallet/stats') { await serveWalletStats(req, res, walletStatsReader); return; }
       if (url.pathname === '/api/practice/activity') { await servePracticeActivity(req, res, practiceActivity); return; }
       if (ledgerPaths.has(url.pathname)) { await serveMiningLedger(req, res, url.pathname, miningLedger); return; }

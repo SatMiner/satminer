@@ -3,6 +3,7 @@ import { observeSolanaWallets } from './standard-wallets.mjs';
 import { SWAP_ASSETS, executeSwap, formatSwapUnits, parseSwapAmount, requestSwapQuote, signSwap, signWalletTransaction, swapSignature } from './wbtc-swap.mjs';
 import { refreshWalletBalances, renderSwapBalance, setBalanceAddress } from './wallet-balances.mjs';
 import { createSessionCapability, depositsOpen, getLiveSession, keepSession, keepTransfer, liveReady, liveStatus, liveUnits, prepareTransfer, readTransfer, rememberedSession, rememberedTransfer, setLiveSession, submitTransfer } from './live-client.mjs';
+import { createWalletHistory } from './wallet-history.mjs';
 
 const MAINNET = 'solana:mainnet';
 const EXCLUDED_ACCOUNT_DIGEST = 'bec25d2f90a17d738d4a684493e16e1fded81c07830226e8432176601ee45f85';
@@ -15,6 +16,7 @@ const depositStatus = element('deposit-launch-status');
 const viewSwitch = element('wallet-view-wallet').parentElement;
 const walletSwitch = element('wallet-view-wallet');
 const swapSwitch = element('wallet-swap-open');
+const historySwitch = element('wallet-view-history');
 const dialog = element('wallet-dialog');
 const closeButton = element('wallet-close');
 const walletList = element('wallet-list');
@@ -28,6 +30,9 @@ const receive = element('wallet-swap-receive');
 const submit = element('wallet-swap-submit');
 const swapStatus = element('wallet-swap-status');
 const transactionLink = element('wallet-swap-transaction');
+const history = createWalletHistory({ section: element('wallet-history'), access: element('wallet-history-access'),
+  rows: element('wallet-history-list'), status: element('wallet-history-status'), refresh: element('wallet-history-refresh'),
+  scope: element('wallet-history-scope') });
 let wallets = [];
 let wallet;
 let account;
@@ -57,6 +62,8 @@ const assetDecimals = () => SWAP_ASSETS[assetInput.value]?.decimals ?? 8;
 
 function clearLiveAccount() {
   accountFunds = undefined;
+  history.setAccount(undefined);
+  if (view === 'history') view = 'wallet';
   if (live) {
     element('wallet-funds-free').textContent = 'Unavailable';
     element('wallet-funds-stake').textContent = 'Unavailable';
@@ -151,6 +158,7 @@ async function showAccount(provider, accounts) {
     if (wallet !== provider || version !== update) return;
     if (digest === EXCLUDED_ACCOUNT_DIGEST) throw new Error('Excluded account');
     account = selected;
+    history.setAccount(account, provider.features['solana:signMessage']);
     setBalanceAddress(address);
     element('wallet-name').textContent = provider.name;
     renderIcon(element('wallet-account-icon'), provider);
@@ -218,11 +226,16 @@ const shortAddress = (address) => address.slice(0, 6) + '…' + address.slice(-5
 function renderView() {
   const swapping = view === 'swap';
   const opening = view === 'deposit';
-  title.textContent = opening ? 'Deposit status' : swapping ? (live ? transferLabels[transferKind] : 'Buy WBTC') : account ? 'Your wallet' : 'Connect wallet';
+  const viewingHistory = view === 'history';
+  title.textContent = opening ? 'Deposit status' : swapping ? (live ? transferLabels[transferKind] : 'Buy WBTC') : viewingHistory ? 'Transaction activity' : account ? 'Your wallet' : 'Connect wallet';
   viewSwitch.hidden = opening;
   depositStatus.hidden = !opening;
-  walletSwitch.setAttribute('aria-pressed', String(!swapping));
+  walletSwitch.setAttribute('aria-pressed', String(view === 'wallet'));
   swapSwitch.setAttribute('aria-pressed', String(swapping));
+  historySwitch.setAttribute('aria-pressed', String(viewingHistory));
+  historySwitch.hidden = !live || !account;
+  historySwitch.disabled = swapStage === 'signing';
+  history.show(viewingHistory && dialog.open);
   element('wallet-connect').hidden = view !== 'wallet' || Boolean(account);
   element('wallet-connected').hidden = view !== 'wallet' || !account;
   element('wallet-stats').hidden = view !== 'wallet' || !account;
@@ -634,6 +647,12 @@ async function approveSwap() {
 
 swapSwitch.addEventListener('click', openSwap);
 walletSwitch.addEventListener('click', showWallet);
+historySwitch.addEventListener('click', () => {
+  if (!live || !account || swapStage === 'signing') return;
+  if (!transfer && (swapStage === 'entry' || swapStage === 'review')) clearQuote();
+  view = 'history';
+  renderView();
+});
 function updateSwapInput() {
   form.querySelector('.wallet-pair').dataset.asset = assetInput.value;
   clearQuote();
@@ -716,6 +735,7 @@ dialog.addEventListener('click', (event) => {
 });
 dialog.addEventListener('close', () => {
   dialogOpen++;
+  history.show(false);
   if (swapStage !== 'signing' && swapStage !== 'submitting') {
     if (swapStage !== 'unknown') clearQuote();
     showWallet();

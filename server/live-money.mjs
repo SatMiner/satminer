@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { assertU64 } from '../lib/amounts.mjs';
 import { assertPublicKey } from '../lib/wbtc.mjs';
 import { createDevnetRounds } from './devnet-rounds.mjs';
+import { createLiveHistory } from './live-history.mjs';
 
 const network = 'mainnet-beta';
 const maxStake = 100_000n;
@@ -24,6 +25,13 @@ function amount(value) {
 function publicReceipt(record) {
   const { id, kind, owner, state, signature, credited, epoch } = record;
   return { id, kind, owner, state, signature, credited, epoch };
+}
+
+function historyReceipt(record) {
+  const { id, owner, kind, state, signature, createdAt, submittedAt, finalizedAt } = record;
+  const amount = record.credited ?? record.amount ?? (record.plan?.kind === 'deposit'
+    ? record.plan.asset === 'WBTC' ? record.plan.amount : undefined : record.plan?.amount);
+  return { id, owner, kind, state, signature, amount, createdAt, submittedAt, finalizedAt };
 }
 
 // The signed bytes and their immutable message plan reach durable storage before
@@ -53,21 +61,33 @@ function createTransfers(store, now) {
     ready: () => run(() => true),
     get: (id) => run((book) => book.get(id)),
     outstanding: () => run((book) => [...book.values()].filter((item) => item.state === 'pending')),
+    history: (owner) => run(async (book) => {
+      const active = [...book.values()].filter((item) => item.owner === owner && item.state !== 'prepared').map(historyReceipt);
+      const archived = await store.history?.(owner) ?? [];
+      return [...new Map([...archived, ...active].map((item) => [item.id, item])).values()];
+    }),
     change: (id, update) => run(async (book) => {
       const previous = book.get(id);
-      const next = update(previous);
-      if (next === previous) return previous;
+      const updated = update(previous);
+      if (updated === previous) return previous;
+      const time = now();
+      const next = { ...updated, createdAt: updated.createdAt ?? previous?.createdAt ?? time };
       if (next.signature && [...book.values()].some((entry) => entry.id !== id && entry.signature === next.signature)) {
         throw fail(409, 'This transaction is already tracked. Check the existing transfer.');
       }
       const copy = new Map(book);
+      const archived = [];
       for (const [key, item] of copy) {
-        if ((item.state === 'prepared' && item.expiresAt <= now())
-            || (item.kind !== 'settlement' && item.finalizedAt && item.finalizedAt + transferRetention <= now())) copy.delete(key);
+        if (item.state === 'prepared' && item.expiresAt <= time) copy.delete(key);
+        if (store.history && key !== id && item.kind !== 'settlement' && item.finalizedAt
+            && item.finalizedAt + transferRetention <= time) {
+          archived.push(historyReceipt(item));
+          copy.delete(key);
+        }
       }
       if (!previous && copy.size >= 8_192) throw fail(429, 'Transfer capacity reached. Try again later.');
       copy.set(id, next);
-      try { await store.persist(JSON.stringify({ schema: 1, network, records: [...copy.values()] })); }
+      try { await store.persist(JSON.stringify({ schema: 1, network, records: [...copy.values()] }), archived); }
       catch (error) {
         if (error.commitUnknown) uncertain = true;
         throw error;
@@ -80,7 +100,7 @@ function createTransfers(store, now) {
 
 export function createLiveMoney({ vault, transfersStore, roundsStore, signSettlement, verifyDeployment,
   now = Date.now, maxSessions = 512, depositLimit = 100_000n, houseLiquidityFloor = 1_000_000n,
-  isExcluded = () => false,
+  isExcluded = () => false, report = () => {},
 } = {}) {
   function wallet(value) {
     try { assertPublicKey(value); } catch { throw fail(400, 'A valid Solana wallet is required.'); }
@@ -88,6 +108,7 @@ export function createLiveMoney({ vault, transfersStore, roundsStore, signSettle
     return value;
   }
   const transfers = createTransfers(transfersStore, now);
+  const history = createLiveHistory({ list: (owner) => transfers.history(owner), now, isExcluded });
   const allocationId = (owner, epoch) => `${owner}:${epoch}`;
   const rounds = createDevnetRounds({
     ...roundsStore, network, clock: now, maxSessions,
@@ -116,6 +137,10 @@ export function createLiveMoney({ vault, transfersStore, roundsStore, signSettle
     if (now() < verifiedUntil) return;
     deploymentCheck ??= Promise.resolve().then(verifyDeployment).then(() => {
       verifiedUntil = now() + 15_000;
+      report('vault-verification', false);
+    }).catch((error) => {
+      report('vault-verification', true);
+      throw error;
     }).finally(() => { deploymentCheck = undefined; });
     await deploymentCheck;
   }
@@ -174,8 +199,14 @@ export function createLiveMoney({ vault, transfersStore, roundsStore, signSettle
     tickPromise ??= (async () => {
       await verified();
       const config = await vault.readConfig();
+      report('reserve-below-floor', BigInt(config.houseFree) < houseLiquidityFloor, {
+        availableAtoms: config.houseFree.toString(), requiredAtoms: houseLiquidityFloor.toString(),
+      });
+      report('settlement-authority', config.settlementReady === false);
       if (config.settlementReady === false) return;
-      if (typeof vault.settlementFeeReady === 'function' && !await vault.settlementFeeReady()) return;
+      const feeReady = typeof vault.settlementFeeReady !== 'function' || await vault.settlementFeeReady();
+      report('settlement-fee-balance', !feeReady);
+      if (!feeReady) return;
       const checkpoints = await rounds.checkpoints();
       const unfinished = [];
       for (const checkpoint of checkpoints) {
@@ -183,17 +214,29 @@ export function createLiveMoney({ vault, transfersStore, roundsStore, signSettle
         if (record?.state !== 'finalized' && !record?.closedAt) unfinished.push(checkpoint);
       }
       const results = await Promise.allSettled(unfinished.slice(0, 8).map(settleCheckpoint));
-      if (results.every((result) => result.status === 'fulfilled'
-          && !(result.value?.state === 'pending' && now() - result.value.submittedAt > 30_000))) lastWorkerHealth = now();
-    })().finally(() => { tickPromise = undefined; });
+      const delayed = results.filter((result) => result.status === 'rejected'
+        || (result.value?.state === 'pending' && now() - result.value.submittedAt > 30_000)).length;
+      report('settlement-delay', delayed > 0, { affected: delayed });
+      if (!delayed) lastWorkerHealth = now();
+    })().then(() => report('settlement-worker', false)).catch((error) => {
+      report('settlement-worker', true);
+      throw error;
+    }).finally(() => { tickPromise = undefined; });
     transferPromise ??= (async () => {
       await verified();
       const pending = (await transfers.outstanding()).filter((item) => item.kind !== 'settlement');
       if (transferCursor >= pending.length) transferCursor = 0;
       const batch = pending.slice(transferCursor, transferCursor + 8);
       transferCursor += batch.length;
-      await Promise.all(batch.map((record) => reconcile(record).catch(() => {})));
-    })().finally(() => { transferPromise = undefined; });
+      const results = await Promise.allSettled(batch.map(reconcile));
+      const stale = pending.filter((record) => now() - record.submittedAt > 120_000).length;
+      const failures = results.filter((result) => result.status === 'rejected').length;
+      report('transfer-delay', stale > 0, { affected: stale });
+      report('transfer-reconciliation', failures > 0, { affected: failures });
+    })().then(() => report('transfer-worker', false)).catch((error) => {
+      report('transfer-worker', true);
+      throw error;
+    }).finally(() => { transferPromise = undefined; });
     return Promise.all([tickPromise, transferPromise]);
   }
 
@@ -207,6 +250,7 @@ export function createLiveMoney({ vault, transfersStore, roundsStore, signSettle
   }
 
   return {
+    history,
     async ready() { await Promise.all([transfers.ready(), rounds.ready(), verified()]); await tick(); },
     async health() {
       await verified();

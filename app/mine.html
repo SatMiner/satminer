@@ -195,6 +195,7 @@
       <div class="wallet-view-switch" role="group" aria-label="Wallet tools">
         <button type="button" id="wallet-view-wallet" aria-pressed="true">Wallet</button>
         <button type="button" id="wallet-swap-open" aria-pressed="false">Buy WBTC</button>
+        <button type="button" id="wallet-view-history" aria-pressed="false" hidden>Activity</button>
       </div>
       <button type="button" id="wallet-close" class="wallet-close" aria-label="Close wallet" autofocus><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg></button>
     </div>
@@ -244,6 +245,17 @@
         <button type="button" id="wallet-refund" hidden>Recover expired allocation</button>
       </div>
       <p class="wallet-note" id="wallet-funds-note" role="status" hidden></p>
+    </section>
+    <section id="wallet-history" class="wallet-history" aria-labelledby="wallet-history-title" hidden>
+      <div class="wallet-history-heading">
+        <h3 id="wallet-history-title">Transaction activity</h3>
+        <button type="button" id="wallet-history-refresh" hidden>Refresh</button>
+      </div>
+      <p class="wallet-note" id="wallet-history-status" role="status"></p>
+      <button class="wallet-primary" type="button" id="wallet-history-access" hidden>Approve access</button>
+      <ol class="wallet-history-list" id="wallet-history-list"></ol>
+      <p class="wallet-note" id="wallet-history-scope" hidden>Showing the 50 most recent transactions.</p>
+      <p class="wallet-note"><a href="/recover">Recover funds from the vault</a></p>
     </section>
     <p id="wallet-status" class="wallet-status" role="status" hidden></p>
     <form id="wallet-swap-form" class="wallet-swap-form" novalidate hidden>

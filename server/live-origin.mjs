@@ -5,13 +5,15 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { Connection, Keypair, PublicKey, VersionedTransaction } from '@solana/web3.js';
-import { assertPublicKey, MAINNET_GENESIS_HASH } from '../lib/wbtc.mjs';
+import { assertPublicKey } from '../lib/wbtc.mjs';
 import { createLiveHandler } from './live-transport.mjs';
 import { createLiveMoney } from './live-money.mjs';
 import { createLiveVault } from './live-vault.mjs';
 import { createFundingRouteBuilder } from './funding-route.mjs';
+import { createLiveAlerts } from './live-alerts.mjs';
+import { createDeploymentVerifier } from './vault-deployment.mjs';
 
-const loader = new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111');
+export { createDeploymentVerifier } from './vault-deployment.mjs';
 const protectedDigest = 'bec25d2f90a17d738d4a684493e16e1fded81c07830226e8432176601ee45f85';
 const hex = /^[a-f0-9]{64}$/;
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -31,7 +33,7 @@ function exclusions(env) {
   return (address) => addresses.has(address);
 }
 
-function openJournal(file) {
+export function openJournal(file) {
   // SQLite retains an exclusive lock for this connection. If a second worker
   // starts with the same file, it must fail before reading any ledger state.
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
@@ -40,35 +42,39 @@ function openJournal(file) {
   const db = new DatabaseSync(file);
   try {
     db.exec(`PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = DELETE; PRAGMA synchronous = FULL;
-      BEGIN EXCLUSIVE; CREATE TABLE IF NOT EXISTS journals (name TEXT PRIMARY KEY, payload TEXT NOT NULL) STRICT; COMMIT;`);
+      BEGIN EXCLUSIVE;
+      CREATE TABLE IF NOT EXISTS journals (name TEXT PRIMARY KEY, payload TEXT NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS transfer_history (id TEXT PRIMARY KEY, owner TEXT NOT NULL, observed_at INTEGER NOT NULL, payload TEXT NOT NULL) STRICT;
+      CREATE INDEX IF NOT EXISTS transfer_history_owner_observed ON transfer_history (owner, observed_at DESC, id DESC);
+      COMMIT;`);
     const read = db.prepare('SELECT payload FROM journals WHERE name = ?');
     const persist = db.prepare(`INSERT INTO journals (name, payload) VALUES (?, ?)
       ON CONFLICT(name) DO UPDATE SET payload = excluded.payload`);
+    const archive = db.prepare(`INSERT INTO transfer_history (id, owner, observed_at, payload) VALUES (?, ?, ?, ?)
+      ON CONFLICT(id) DO NOTHING`);
+    const history = db.prepare('SELECT payload FROM transfer_history WHERE owner = ? ORDER BY observed_at DESC, id DESC LIMIT 51');
+    function saveTransfers(value, entries = []) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const entry of entries) {
+          const { id, owner, kind, state, signature, amount, createdAt, submittedAt, finalizedAt } = entry;
+          archive.run(id, owner, submittedAt ?? createdAt ?? finalizedAt ?? 0,
+            JSON.stringify({ id, owner, kind, state, signature, amount, createdAt, submittedAt, finalizedAt }));
+        }
+        persist.run('transfers', value);
+        db.exec('COMMIT');
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { error.commitUnknown = true; }
+        throw error;
+      }
+    }
     return {
-      store: (name) => ({ load: () => read.get(name)?.payload, persist: (value) => persist.run(name, value) }),
+      store: (name) => ({ load: () => read.get(name)?.payload,
+        ...(name === 'transfers' ? { persist: saveTransfers, history: (owner) => history.all(owner).map((row) => JSON.parse(row.payload)) }
+          : { persist: (value) => persist.run(name, value) }) }),
       close: () => db.close(),
     };
   } catch (error) { db.close(); throw error; }
-}
-
-export function createDeploymentVerifier({ connection, program, upgradeAuthority, artifactSha256, artifactBytes }) {
-  program = key(program);
-  upgradeAuthority = key(upgradeAuthority);
-  if (!hex.test(artifactSha256) || !Number.isSafeInteger(artifactBytes) || artifactBytes < 1 || artifactBytes > 1_048_576) {
-    throw new Error('A pinned production build is required.');
-  }
-  const [programData] = PublicKey.findProgramAddressSync([program.toBuffer()], loader);
-  return async () => {
-    if (await connection.getGenesisHash() !== MAINNET_GENESIS_HASH) throw new Error('Wrong Solana network.');
-    const [executable, state] = await connection.getMultipleAccountsInfo([program, programData], 'finalized');
-    if (!executable?.executable || !executable.owner.equals(loader) || executable.data.length !== 36
-        || executable.data.readUInt32LE(0) !== 2 || !new PublicKey(executable.data.subarray(4)).equals(programData)
-        || !state?.owner.equals(loader) || state.executable || state.data.length < artifactBytes + 45
-        || state.data.readUInt32LE(0) !== 3 || state.data[12] !== 1
-        || !new PublicKey(state.data.subarray(13, 45)).equals(upgradeAuthority)
-        || hash(state.data.subarray(45, artifactBytes + 45)) !== artifactSha256
-        || state.data.subarray(artifactBytes + 45).some(Boolean)) throw new Error('Unverified SatMiner vault.');
-  };
 }
 
 export async function startLiveOrigin(env = process.env) {
@@ -99,6 +105,7 @@ export async function startLiveOrigin(env = process.env) {
     artifactSha256: env.SATMINER_VAULT_SHA256, artifactBytes: Number(env.SATMINER_VAULT_BYTES) });
   const journal = openJournal(file);
   const money = createLiveMoney({ vault, transfersStore: journal.store('transfers'), roundsStore: journal.store('rounds'), verifyDeployment, isExcluded,
+    report: createLiveAlerts(),
     signSettlement(unsigned) {
       const transaction = VersionedTransaction.deserialize(Buffer.from(unsigned, 'base64'));
       transaction.sign([signer]);

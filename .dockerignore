@@ -12,6 +12,8 @@
 !server/**
 !scripts/
 !scripts/check.mjs
+!scripts/mainnet-bootstrap.mjs
+!scripts/mainnet-canary.mjs
 !tests/
 !tests/*.test.mjs
 

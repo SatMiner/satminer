@@ -29,5 +29,14 @@
     "settlement": false,
     "conversion": false
   },
+  "recovery": {
+    "enabled": true,
+    "program": "D3gbRA7o1r6z6HxzCwd6JEJGu3naXNAqCNA5kbjnL7Ai",
+    "admin": "FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff",
+    "upgradeAuthority": "FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff",
+    "settlementAuthority": "szLdGfnQfNjfcAjTKbVH5LwXU6vZjnMYvz3ZweAefeQ",
+    "programSha256": "d9e9b725fbaea13a5a83f3c215c7eeba11c85d6c8ae96a6172af3d0b4224a35c",
+    "programBytes": 183000
+  },
   "reason": "Live WBTC remains unavailable pending independent verification of a SatMiner program, its token mint and funded custody."
 }

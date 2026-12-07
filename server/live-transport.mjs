@@ -6,6 +6,7 @@ const tokenPattern = /^[a-f0-9]{64}$/;
 const routes = {
   status: 'GET', prepare: 'POST', submit: 'POST', receipt: 'GET',
   session: 'POST', snapshot: 'GET', actions: 'POST', health: 'GET',
+  'history-challenge': 'POST', 'history-auth': 'POST', history: 'GET',
 };
 const relayedStatuses = new Set([200, 400, 401, 403, 404, 405, 409, 413, 415, 429, 503]);
 const jsonType = /^application\/json(?:\s*;\s*charset\s*=\s*utf-8)?$/i;
@@ -66,9 +67,9 @@ function queryFor(view, url) {
 }
 
 function accessToken(request, view) {
-  if (!['snapshot', 'actions'].includes(view)) return '';
+  if (!['snapshot', 'actions', 'history'].includes(view)) return '';
   const token = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.authorization ?? '')?.[1];
-  if (!token) throw fail(401, 'An active funded session is required.');
+  if (!token) throw fail(401, view === 'history' ? 'Wallet history authorization is required.' : 'An active funded session is required.');
   return token;
 }
 
@@ -129,7 +130,7 @@ export function createLiveHandler({ money, key, program, maxInFlight = 32 } = {}
       relayError(request, response, fail(403, 'Live origin access denied.')); return;
     }
     const url = new URL(request.url, 'http://localhost');
-    const view = url.pathname.match(/^\/api\/live\/([a-z]+)$/)?.[1];
+    const view = url.pathname.match(/^\/api\/live\/([a-z-]+)$/)?.[1];
     if (!Object.hasOwn(routes, view)) { send(response, 404, { message: 'Unknown live route.' }); return; }
     const method = routes[view];
     if (request.method !== method) { response.setHeader('Allow', method); send(response, 405, { message: 'Method not allowed.' }); return; }
@@ -149,6 +150,9 @@ export function createLiveHandler({ money, key, program, maxInFlight = 32 } = {}
         case 'session': result = await money.open(body); break;
         case 'snapshot': result = await money.snapshot(token); break;
         case 'actions': result = await money.act(token, body); break;
+        case 'history-challenge': result = await money.history.challenge(body); break;
+        case 'history-auth': result = await money.history.authenticate(body); break;
+        case 'history': result = await money.history.list(token); break;
       }
       send(response, 200, result);
     } catch (error) { relayError(request, response, error); }

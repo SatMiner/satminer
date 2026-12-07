@@ -4,12 +4,16 @@ import { loadPracticeGatewayConfig, servePracticeGateway } from '../server/pract
 import { createWbtcPriceReader } from '../server/wbtc-price.mjs';
 import { serveWalletStats } from '../server/wallet-route.mjs';
 import { createWalletStatsReader } from '../server/wallet-stats.mjs';
+import { createRecoveryService, serveRecovery } from '../server/recovery.mjs';
 import { readFileSync } from 'node:fs';
 import { assertPublicKey, assertWbtcMint, MAINNET_GENESIS_HASH } from '../lib/wbtc.mjs';
 
 let liveGateway;
+let recovery;
 try {
   const release = JSON.parse(readFileSync(new URL('../deployment.json', import.meta.url), 'utf8'));
+  try { recovery = createRecoveryService({ release }); }
+  catch { /* Recovery requires its own RPC and scoped plan key. */ }
   if (release.status === 'live' && release.network === 'mainnet-beta' && release.verification?.verified === true
       && release.verification.genesisHash === MAINNET_GENESIS_HASH
       && release.features?.betting === true && release.features?.settlement === true && release.features?.conversion === true
@@ -54,6 +58,10 @@ export default async function handler(request, response) {
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   response.setHeader('Cache-Control', 'no-store');
   const view = request.query?.view ?? new URL(request.url, 'http://localhost').searchParams.get('view');
+  if (typeof view === 'string' && view.startsWith('recovery-')) {
+    await serveRecovery(request, response, view.slice(9), recovery, { publicOrigin: 'https://satminer.io' });
+    return;
+  }
   if (typeof view === 'string' && view.startsWith('live-')) {
     await serveLiveGateway(request, response, view.slice(5), liveGateway);
     return;

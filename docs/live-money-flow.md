@@ -20,6 +20,10 @@ Ending a session queues its checkpoint in the round journal. A separate worker b
 
 The operator controls round timing and submits the on-chain checkpoint. Successful extraction receipts depend on that checkpoint. If the session expires without a checkpoint, the owner can recover the original allocation, and the house reserve becomes available again. The public practice verifier describes practice mechanics. The live round service has no independent randomness or on-chain ordering proof.
 
+Wallet Activity shows the 50 newest deposits, withdrawals, refunds and settlements from the live origin. A wallet message grants a short-lived, read-only session. The server archives old receipts without retaining signed transaction bytes in the archive.
+
+Use `/recover` to withdraw free WBTC or refund an expired allocation while the live origin is unreachable. Recovery verifies the pinned mainnet vault independently and asks the owner to sign for their own associated token account. Its Vercel function requires `SATMINER_RECOVERY_RPC_URL`, a dedicated 32-byte hex `SATMINER_RECOVERY_PLAN_KEY`, and `SATMINER_RECOVERY_EXCLUSION_HASHES` containing the complete approved registry of SHA-256 hashes of excluded addresses. It is unavailable without this configuration.
+
 ## Deployment configuration
 
 Build the `mainnet-vault` feature as described in the [vault ABI](../programs/devnet-vault/README.md). Deploy with a dedicated funded payer, explicit program and buffer signers, and a distinct admin. Initialize the program paused. Fund the house reserve before enabling deposits. A maximum 0.001 WBTC pilot allocation reserves up to 0.01 WBTC through the service. Keep sufficient free reserve for the intended number of simultaneous sessions.
@@ -30,4 +34,6 @@ The long-running origin uses a private persistent SQLite database on one host wi
 
 The live origin variable names are `SATMINER_ENABLE_LIVE`, `SATMINER_LIVE_DB`, `SATMINER_LIVE_RPC`, `SATMINER_SETTLEMENT_KEY_FILE`, `SATMINER_SETTLEMENT_AUTHORITY`, `SATMINER_VAULT_PROGRAM`, `SATMINER_VAULT_ADMIN`, `SATMINER_UPGRADE_AUTHORITY`, `SATMINER_VAULT_SHA256`, `SATMINER_VAULT_BYTES`, `SATMINER_EXCLUSIONS_FILE`, `SATMINER_JUPITER_API_KEY`, and `SATMINER_LIVE_PROXY_KEY`. The Vercel gateway also needs `SATMINER_LIVE_ORIGIN` and the same proxy key.
 
-Before publishing the verified manifest and opening deposits, verify the deployed loader authority, compiled bytecode, exact mint, funded reserve, and settlement signer. Simulate complete SOL and USDC transactions against the deployed vault and verify a capped round and owner withdrawal. The initial service keeps 512 historical session records per database, and stops admitting new funding at capacity. Plan archival before expanding the pilot.
+The live origin writes structured alerts to stderr for low free reserve, insufficient settlement fees, signer or deployment verification problems, and delayed or failed transfer and settlement processing. Alerts include state transitions and repeat at most every 15 minutes while active. Configure the incident destination on the host log collector.
+
+Run the [mainnet canary](mainnet-canary.md) before publishing the verified manifest and opening deposits. The initial service keeps 512 historical session records per database and stops admitting new funding at capacity. Plan archival before expanding the pilot.
