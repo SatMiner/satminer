@@ -41,8 +41,15 @@ jobs:
               --publish 127.0.0.1:4173:4173 \
               --mount "type=volume,source=$ledger_volume,target=/var/lib/satminer" \
               satminer:smoke >/dev/null
-            curl -fsS --max-time 4 --retry 15 --retry-delay 1 --retry-connrefused "$base/health" \
-              | jq -e '.ok and .product == "SatMiner" and .liveEnabled == false'
+            for attempt in {1..15}; do
+              if curl -fsS --max-time 2 "$base/health" 2>/dev/null \
+                | jq -e '.ok and .product == "SatMiner" and .liveEnabled == false' >/dev/null; then
+                return 0
+              fi
+              sleep 1
+            done
+            docker logs satminer-smoke >&2
+            return 1
           }
           base=http://127.0.0.1:4173
           boot
