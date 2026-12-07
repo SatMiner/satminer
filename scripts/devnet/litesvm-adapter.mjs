@@ -51,5 +51,15 @@ export function openLiteSvm({ program, artifact, payer, lamports }) {
   return {
     connection, send, slot,
     warpToSlot(next) { vm.warpToSlot(BigInt(next)); },
+    setFixtureAccount(address, { owner, data, lamports, executable = false }) {
+      vm.setAccount({
+        address: fixtureKey(address).toBase58(),
+        programAddress: fixtureKey(owner).toBase58(),
+        data: Uint8Array.from(data),
+        lamports: BigInt(lamports),
+        executable,
+        space: BigInt(data.length),
+      });
+    },
   };
 }

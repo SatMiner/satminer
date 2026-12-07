@@ -1,3 +1,8 @@
+#[cfg(feature = "mainnet-vault")]
+#[allow(deprecated)]
+use solana_program::bpf_loader_upgradeable::{
+    get_program_data_address, UpgradeableLoaderState, ID as LOADER_V3,
+};
 use solana_program::{
     account_info::AccountInfo,
     clock::Clock,
@@ -23,10 +28,24 @@ entrypoint!(process_instruction);
 const ATA_PROGRAM: Pubkey = solana_program::pubkey!("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 const PORTAL_WBTC: Pubkey = solana_program::pubkey!("3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh");
 const DECIMALS: u8 = 8;
-const CONFIG_SIZE: usize = 113;
+#[cfg(not(feature = "mainnet-vault"))]
+const CONFIG_LAYOUT: (u8, usize) = (1, 113);
+#[cfg(feature = "mainnet-vault")]
+const CONFIG_LAYOUT: (u8, usize) = (2, 146);
 const USER_SIZE: usize = 137;
 const RECEIPT_SIZE: usize = 41;
+#[cfg(not(feature = "mainnet-vault"))]
 const MAX_SESSION_SLOTS: u64 = 9_000;
+#[cfg(feature = "mainnet-vault")]
+const MAX_SESSION_SLOTS: u64 = 1_200;
+#[cfg(feature = "mainnet-vault")]
+const MAX_SESSION_STAKE: u64 = 100_000;
+#[cfg(feature = "mainnet-vault")]
+const MAX_SESSION_RESERVE: u64 = 2_000_000;
+#[cfg(feature = "mainnet-vault")]
+const MAX_RESERVE_MULTIPLIER: u64 = 20;
+#[cfg(feature = "mainnet-vault")]
+const MAX_USER_DEPOSIT: u64 = 200_000;
 
 #[repr(u32)]
 enum Error {
@@ -40,6 +59,12 @@ enum Error {
     UnderfundedVault,
     MissingDepositFinish,
     BelowMinimumDeposit,
+    #[cfg(feature = "mainnet-vault")]
+    DepositsPaused,
+    #[cfg(feature = "mainnet-vault")]
+    AllocationLimit,
+    #[cfg(feature = "mainnet-vault")]
+    DepositLimit,
 }
 
 fn reject(error: Error) -> ProgramError {
@@ -52,12 +77,20 @@ struct Config {
     vault: Pubkey,
     house_free: u64,
     accounted: u64,
+    #[cfg(feature = "mainnet-vault")]
+    settlement: Pubkey,
+    #[cfg(feature = "mainnet-vault")]
+    paused: bool,
 }
 
 impl Config {
     fn read(program: &Pubkey, account: &AccountInfo) -> Result<Self, ProgramError> {
         let data = account.try_borrow_data()?;
-        if account.owner != program || data.len() != CONFIG_SIZE || data[0] != 1 {
+        if account.owner != program || data.len() != CONFIG_LAYOUT.1 || data[0] != CONFIG_LAYOUT.0 {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        #[cfg(feature = "mainnet-vault")]
+        if data[145] > 1 {
             return Err(ProgramError::InvalidAccountData);
         }
         let state = Self {
@@ -66,27 +99,74 @@ impl Config {
             vault: key_at(&data, 65),
             house_free: u64_at(&data, 97),
             accounted: u64_at(&data, 105),
+            #[cfg(feature = "mainnet-vault")]
+            settlement: key_at(&data, 113),
+            #[cfg(feature = "mainnet-vault")]
+            paused: data[145] == 1,
         };
-        if Pubkey::find_program_address(&state.seeds(), program).0 != *account.key {
+        #[cfg(feature = "mainnet-vault")]
+        if state.mint != PORTAL_WBTC || invalid_settlement_key(&state.operator, &state.settlement) {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        let seeds = vault_seeds(&state);
+        if Pubkey::find_program_address(seeds.as_ref(), program).0 != *account.key {
             return Err(ProgramError::InvalidSeeds);
         }
         Ok(state)
     }
 
-    fn seeds(&self) -> [&[u8]; 3] {
-        [b"vault", self.operator.as_ref(), self.mint.as_ref()]
+    fn settlement_authority(&self) -> &Pubkey {
+        #[cfg(feature = "mainnet-vault")]
+        return &self.settlement;
+        #[cfg(not(feature = "mainnet-vault"))]
+        return &self.operator;
+    }
+
+    fn check_deposits_allowed(&self) -> ProgramResult {
+        #[cfg(feature = "mainnet-vault")]
+        if self.paused {
+            return Err(reject(Error::DepositsPaused));
+        }
+        Ok(())
     }
 
     fn write(&self, account: &AccountInfo) -> ProgramResult {
         let mut data = account.try_borrow_mut_data()?;
-        data[0] = 1;
+        data[0] = CONFIG_LAYOUT.0;
         data[1..33].copy_from_slice(self.operator.as_ref());
         data[33..65].copy_from_slice(self.mint.as_ref());
         data[65..97].copy_from_slice(self.vault.as_ref());
         write_u64(&mut data, 97, self.house_free);
         write_u64(&mut data, 105, self.accounted);
+        #[cfg(feature = "mainnet-vault")]
+        {
+            data[113..145].copy_from_slice(self.settlement.as_ref());
+            data[145] = u8::from(self.paused);
+        }
         Ok(())
     }
+}
+
+#[cfg(feature = "mainnet-vault")]
+fn vault_seeds(config: &Config) -> [&[u8]; 2] {
+    [b"vault-mainnet", config.mint.as_ref()]
+}
+
+#[cfg(not(feature = "mainnet-vault"))]
+fn vault_seeds(config: &Config) -> [&[u8]; 3] {
+    [b"vault", config.operator.as_ref(), config.mint.as_ref()]
+}
+
+#[cfg(feature = "mainnet-vault")]
+fn invalid_settlement_key(operator: &Pubkey, settlement: &Pubkey) -> bool {
+    settlement == &Pubkey::default() || settlement == operator
+}
+
+fn push_bump<'a>(seeds: &[&'a [u8]], bump: &'a [u8; 1]) -> [&'a [u8]; 4] {
+    let mut out: [&[u8]; 4] = [&[]; 4];
+    out[..seeds.len()].copy_from_slice(seeds);
+    out[seeds.len()] = bump;
+    out
 }
 
 struct User {
@@ -167,6 +247,16 @@ fn add(a: u64, b: u64) -> Result<u64, ProgramError> {
     a.checked_add(b).ok_or(ProgramError::ArithmeticOverflow)
 }
 
+fn credit_deposit(user: &mut User, amount: u64) -> ProgramResult {
+    let free = add(user.free, amount)?;
+    #[cfg(feature = "mainnet-vault")]
+    if amount > MAX_USER_DEPOSIT || add(free, user.locked_stake)? > MAX_USER_DEPOSIT {
+        return Err(reject(Error::DepositLimit));
+    }
+    user.free = free;
+    Ok(())
+}
+
 fn funds(a: u64, b: u64) -> Result<u64, ProgramError> {
     a.checked_sub(b).ok_or(reject(Error::InsufficientFunds))
 }
@@ -190,7 +280,7 @@ fn create_pda<'info>(
     payer: &AccountInfo<'info>,
     pda: &AccountInfo<'info>,
     system: &AccountInfo<'info>,
-    seeds: [&[u8]; 3],
+    seeds: &[&[u8]],
     size: usize,
 ) -> ProgramResult {
     create_pda_with_owner(program, payer, pda, system, seeds, size, program)
@@ -201,7 +291,7 @@ fn create_pda_with_owner<'info>(
     payer: &AccountInfo<'info>,
     pda: &AccountInfo<'info>,
     system: &AccountInfo<'info>,
-    seeds: [&[u8]; 3],
+    seeds: &[&[u8]],
     size: usize,
     owner: &Pubkey,
 ) -> ProgramResult {
@@ -211,11 +301,13 @@ fn create_pda_with_owner<'info>(
     {
         return Err(ProgramError::AccountAlreadyInitialized);
     }
-    let (address, bump) = Pubkey::find_program_address(&seeds, program);
+    let (address, bump) = Pubkey::find_program_address(seeds, program);
     if pda.key != &address {
         return Err(ProgramError::InvalidSeeds);
     }
-    let seeds = [seeds[0], seeds[1], seeds[2], &[bump]];
+    let bump = [bump];
+    let signer_seeds = push_bump(seeds, &bump);
+    let signer = &[&signer_seeds[..seeds.len() + 1]];
     // Fund only the rent shortfall so a prefunded PDA can still be initialized.
     let needed = Rent::get()?
         .minimum_balance(size)
@@ -229,12 +321,12 @@ fn create_pda_with_owner<'info>(
     invoke_signed(
         &system_instruction::allocate(pda.key, size as u64),
         &[pda.clone(), system.clone()],
-        &[&seeds],
+        signer,
     )?;
     invoke_signed(
         &system_instruction::assign(pda.key, owner),
         &[pda.clone(), system.clone()],
-        &[&seeds],
+        signer,
     )
 }
 
@@ -320,14 +412,28 @@ fn transfer<'info>(
 }
 
 fn initialize<'info>(program: &Pubkey, accounts: &[AccountInfo<'info>]) -> ProgramResult {
-    let [operator, config_account, mint, vault, system] = accounts else {
+    #[cfg(not(feature = "mainnet-vault"))]
+    let [operator, config_account, mint, vault, system] = accounts
+    else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
+    #[cfg(feature = "mainnet-vault")]
+    let [operator, config_account, mint, vault, system, program_data, settlement] = accounts
+    else {
         return Err(ProgramError::NotEnoughAccountKeys);
     };
     require_signer(operator, operator.key)?;
     require_writable(&[operator, config_account])?;
-    // This program is only for independently minted test assets.
-    if !spl_token::check_id(mint.owner) || mint.key == &PORTAL_WBTC {
+    if !spl_token::check_id(mint.owner) || !allowed_mint(mint.key) {
         return Err(ProgramError::InvalidArgument);
+    }
+    #[cfg(feature = "mainnet-vault")]
+    {
+        require_signer(settlement, settlement.key)?;
+        if invalid_settlement_key(operator.key, settlement.key) {
+            return Err(ProgramError::InvalidArgument);
+        }
+        verify_initial_admin(program, program_data, operator.key)?;
     }
     let mint_data = Mint::unpack(&mint.try_borrow_data()?)?;
     if mint_data.decimals != DECIMALS || mint_data.freeze_authority.is_some() {
@@ -339,6 +445,10 @@ fn initialize<'info>(program: &Pubkey, accounts: &[AccountInfo<'info>]) -> Progr
         vault: *vault.key,
         house_free: 0,
         accounted: 0,
+        #[cfg(feature = "mainnet-vault")]
+        settlement: *settlement.key,
+        #[cfg(feature = "mainnet-vault")]
+        paused: true,
     };
     vault_token(&config, config_account.key, vault)?;
     create_pda(
@@ -346,10 +456,42 @@ fn initialize<'info>(program: &Pubkey, accounts: &[AccountInfo<'info>]) -> Progr
         operator,
         config_account,
         system,
-        config.seeds(),
-        CONFIG_SIZE,
+        &vault_seeds(&config),
+        CONFIG_LAYOUT.1,
     )?;
     config.write(config_account)
+}
+
+fn allowed_mint(mint: &Pubkey) -> bool {
+    #[cfg(feature = "mainnet-vault")]
+    return mint == &PORTAL_WBTC;
+    #[cfg(not(feature = "mainnet-vault"))]
+    return mint != &PORTAL_WBTC;
+}
+
+#[cfg(feature = "mainnet-vault")]
+#[allow(deprecated)]
+fn verify_initial_admin(
+    program: &Pubkey,
+    program_data: &AccountInfo,
+    admin: &Pubkey,
+) -> ProgramResult {
+    if program_data.owner != &LOADER_V3 || program_data.key != &get_program_data_address(program) {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    let data = program_data.try_borrow_data()?;
+    let head = data
+        .get(..UpgradeableLoaderState::size_of_programdata_metadata())
+        .ok_or(ProgramError::InvalidAccountData)?;
+    let state: UpgradeableLoaderState =
+        bincode::deserialize(head).map_err(|_| ProgramError::InvalidAccountData)?;
+    match state {
+        UpgradeableLoaderState::ProgramData {
+            upgrade_authority_address: Some(authority),
+            ..
+        } if &authority == admin => Ok(()),
+        _ => Err(ProgramError::IncorrectAuthority),
+    }
 }
 
 fn move_user_tokens<'info>(
@@ -365,6 +507,9 @@ fn move_user_tokens<'info>(
     require_signer(owner, owner.key)?;
     require_writable(&[config_account, user_account, user_ata, vault])?;
     let mut config = Config::read(program, config_account)?;
+    if deposit {
+        config.check_deposits_allowed()?;
+    }
     if mint.key != &config.mint || !system_program::check_id(system.key) {
         return Err(ProgramError::InvalidArgument);
     }
@@ -379,26 +524,49 @@ fn move_user_tokens<'info>(
         deposit,
     )?;
     if deposit {
-        user.free = add(user.free, amount)?;
+        credit_deposit(&mut user, amount)?;
         config.accounted = add(config.accounted, amount)?;
         transfer(user_ata, vault, mint, owner, token, amount, &[])?;
     } else {
         user.free = funds(user.free, amount)?;
         config.accounted = funds(config.accounted, amount)?;
-        let [a, b, c] = config.seeds();
-        let (_, bump) = Pubkey::find_program_address(&[a, b, c], program);
-        transfer(
+        transfer_from_vault(
+            program,
+            &config,
             vault,
             user_ata,
             mint,
             config_account,
             token,
             amount,
-            &[&[a, b, c, &[bump]]],
         )?;
     }
     config.write(config_account)?;
     user.write(user_account)
+}
+
+fn transfer_from_vault<'info>(
+    program: &Pubkey,
+    config: &Config,
+    vault: &AccountInfo<'info>,
+    recipient: &AccountInfo<'info>,
+    mint: &AccountInfo<'info>,
+    config_account: &AccountInfo<'info>,
+    token: &AccountInfo<'info>,
+    amount: u64,
+) -> ProgramResult {
+    let seeds = vault_seeds(config);
+    let bump = [Pubkey::find_program_address(&seeds, program).1];
+    let signer_seeds = push_bump(&seeds, &bump);
+    transfer(
+        vault,
+        recipient,
+        mint,
+        config_account,
+        token,
+        amount,
+        &[&signer_seeds[..seeds.len() + 1]],
+    )
 }
 
 fn user_for_move<'info>(
@@ -426,7 +594,7 @@ fn user_for_move<'info>(
             owner,
             user_account,
             system,
-            user.seeds(),
+            &user.seeds(),
             USER_SIZE,
         )?;
         Ok(user)
@@ -463,6 +631,7 @@ fn swap_deposit<'info>(
         return Err(ProgramError::InvalidArgument);
     }
     let mut config = Config::read(program, config_account)?;
+    config.check_deposits_allowed()?;
     if mint.key != &config.mint || !spl_token::check_id(mint.owner) {
         return Err(ProgramError::InvalidArgument);
     }
@@ -515,7 +684,7 @@ fn swap_deposit<'info>(
             owner,
             stage,
             system,
-            stage_seeds,
+            &stage_seeds,
             TokenAccount::LEN,
             token.key,
         )?;
@@ -538,12 +707,12 @@ fn swap_deposit<'info>(
         return Err(ProgramError::InvalidAccountData);
     }
     let mut user = user_for_move(program, owner, config_account, user_account, system, true)?;
-    user.free = add(user.free, staged.amount)?;
+    credit_deposit(&mut user, staged.amount)?;
     config.accounted = add(config.accounted, staged.amount)?;
-    let [a, b, c] = config.seeds();
-    let (_, bump) = Pubkey::find_program_address(&[a, b, c], program);
-    let bump = [bump];
-    let signer = &[&[a, b, c, &bump][..]];
+    let seeds = vault_seeds(&config);
+    let bump = [Pubkey::find_program_address(&seeds, program).1];
+    let signer_seeds = push_bump(&seeds, &bump);
+    let signer = &[&signer_seeds[..seeds.len() + 1]];
     transfer(
         stage,
         vault,
@@ -569,7 +738,14 @@ fn swap_deposit<'info>(
         ],
         signer,
     )?;
-    create_pda(program, owner, receipt, system, receipt_seeds, RECEIPT_SIZE)?;
+    create_pda(
+        program,
+        owner,
+        receipt,
+        system,
+        &receipt_seeds,
+        RECEIPT_SIZE,
+    )?;
     let mut data = receipt.try_borrow_mut_data()?;
     data[0] = 1;
     data[1..33].copy_from_slice(owner.key.as_ref());
@@ -609,6 +785,7 @@ fn allocate(
     slot: u64,
     digest: [u8; 32],
 ) -> ProgramResult {
+    config.check_deposits_allowed()?;
     if user.locked_stake != 0 {
         return Err(reject(Error::SessionOpen));
     }
@@ -619,6 +796,13 @@ fn allocate(
         || digest == [0; 32]
     {
         return Err(ProgramError::InvalidArgument);
+    }
+    #[cfg(feature = "mainnet-vault")]
+    if stake > MAX_SESSION_STAKE
+        || reserve > MAX_SESSION_RESERVE
+        || reserve > stake.saturating_mul(MAX_RESERVE_MULTIPLIER)
+    {
+        return Err(reject(Error::AllocationLimit));
     }
     let free = funds(user.free, stake)?;
     let house_free = funds(config.house_free, reserve)?;
@@ -690,7 +874,7 @@ fn session(program: &Pubkey, accounts: &[AccountInfo], code: u8, data: &[u8]) ->
             )?;
         }
         5 => {
-            require_signer(signer, &config.operator)?;
+            require_signer(signer, config.settlement_authority())?;
             settle(
                 &mut config,
                 &mut user,
@@ -711,6 +895,57 @@ fn session(program: &Pubkey, accounts: &[AccountInfo], code: u8, data: &[u8]) ->
     user.write(user_account)
 }
 
+#[cfg(feature = "mainnet-vault")]
+fn governance(program: &Pubkey, accounts: &[AccountInfo], code: u8, data: &[u8]) -> ProgramResult {
+    let [admin, config_account, rest @ ..] = accounts else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
+    require_writable(&[config_account])?;
+    let mut config = Config::read(program, config_account)?;
+    require_signer(admin, &config.operator)?;
+    match (code, rest) {
+        (9, []) if data[0] <= 1 => config.paused = data[0] == 1,
+        (10, [new_settlement]) => {
+            require_signer(new_settlement, new_settlement.key)?;
+            if invalid_settlement_key(admin.key, new_settlement.key) {
+                return Err(ProgramError::InvalidArgument);
+            }
+            config.settlement = *new_settlement.key;
+        }
+        (11, [destination, vault, mint, token]) => {
+            require_writable(&[destination, vault])?;
+            if mint.key != &config.mint {
+                return Err(ProgramError::InvalidArgument);
+            }
+            vault_token(&config, config_account.key, vault)?;
+            token_account(destination, admin.key, mint.key)?;
+            let amount = u64_at(data, 0);
+            debit_free_reserve(&mut config, amount)?;
+            transfer_from_vault(
+                program,
+                &config,
+                vault,
+                destination,
+                mint,
+                config_account,
+                token,
+                amount,
+            )?;
+        }
+        _ => return Err(ProgramError::InvalidArgument),
+    }
+    config.write(config_account)
+}
+
+#[cfg(feature = "mainnet-vault")]
+fn debit_free_reserve(config: &mut Config, amount: u64) -> ProgramResult {
+    let house_free = funds(config.house_free, amount)?;
+    let accounted = funds(config.accounted, amount)?;
+    config.house_free = house_free;
+    config.accounted = accounted;
+    Ok(())
+}
+
 pub fn process_instruction(
     program: &Pubkey,
     accounts: &[AccountInfo],
@@ -725,6 +960,8 @@ pub fn process_instruction(
         (3, 8) => fund_reserve(program, accounts, u64_at(data, 0)),
         (4, 56) | (5, 16) | (6, 8) => session(program, accounts, code, data),
         (7 | 8, 24) => swap_deposit(program, accounts, instruction),
+        #[cfg(feature = "mainnet-vault")]
+        (9, 1) | (10, 0) | (11, 8) => governance(program, accounts, code, data),
         _ => Err(ProgramError::InvalidInstructionData),
     }
 }
@@ -737,10 +974,17 @@ mod tests {
         (
             Config {
                 operator: Pubkey::new_unique(),
+                #[cfg(not(feature = "mainnet-vault"))]
                 mint: Pubkey::new_unique(),
+                #[cfg(feature = "mainnet-vault")]
+                mint: PORTAL_WBTC,
                 vault: Pubkey::new_unique(),
                 house_free: 200,
                 accounted: 300,
+                #[cfg(feature = "mainnet-vault")]
+                settlement: Pubkey::new_unique(),
+                #[cfg(feature = "mainnet-vault")]
+                paused: false,
             },
             User {
                 config: Pubkey::new_unique(),
@@ -819,6 +1063,133 @@ mod tests {
         assert_eq!(
             settle(&mut config, &mut user, 1, 0, 130, false),
             Err(reject(Error::InvalidEpoch))
+        );
+    }
+
+    #[cfg(feature = "mainnet-vault")]
+    #[test]
+    fn production_admission_limits_hold_while_paused_exit_and_settlement_continue() {
+        let (mut config, mut user) = funded();
+        config.house_free = MAX_SESSION_RESERVE + 30;
+        config.accounted = MAX_SESSION_RESERVE + MAX_SESSION_STAKE + 31;
+        user.free = MAX_SESSION_STAKE + 1;
+        config.paused = true;
+        assert_eq!(
+            allocate(&mut config, &mut user, 40, 30, 120, 100, [1; 32]),
+            Err(reject(Error::DepositsPaused))
+        );
+        config.paused = false;
+        assert_eq!(
+            allocate(
+                &mut config,
+                &mut user,
+                MAX_SESSION_STAKE + 1,
+                30,
+                120,
+                100,
+                [1; 32]
+            ),
+            Err(reject(Error::AllocationLimit))
+        );
+        assert_eq!(
+            allocate(&mut config, &mut user, 1, 21, 120, 100, [1; 32]),
+            Err(reject(Error::AllocationLimit))
+        );
+        assert_eq!(
+            allocate(
+                &mut config,
+                &mut user,
+                MAX_SESSION_STAKE,
+                MAX_SESSION_RESERVE + 1,
+                120,
+                100,
+                [1; 32]
+            ),
+            Err(reject(Error::AllocationLimit))
+        );
+        assert_eq!(
+            allocate(&mut config, &mut user, 40, 30, 1_301, 100, [1; 32]),
+            Err(ProgramError::InvalidArgument)
+        );
+        allocate(
+            &mut config,
+            &mut user,
+            MAX_SESSION_STAKE,
+            MAX_SESSION_RESERVE,
+            1_300,
+            100,
+            [1; 32],
+        )
+        .unwrap();
+        config.paused = true;
+        assert_eq!(
+            debit_free_reserve(&mut config, 31),
+            Err(reject(Error::InsufficientFunds))
+        );
+        debit_free_reserve(&mut config, 30).unwrap();
+        assert_eq!((config.house_free, user.free), (0, 1));
+        settle(
+            &mut config,
+            &mut user,
+            1,
+            MAX_SESSION_STAKE + 1,
+            1_100,
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            (config.house_free, user.free, config.accounted),
+            (
+                MAX_SESSION_RESERVE - 1,
+                MAX_SESSION_STAKE + 2,
+                MAX_SESSION_RESERVE + MAX_SESSION_STAKE + 1
+            )
+        );
+    }
+
+    #[cfg(feature = "mainnet-vault")]
+    #[test]
+    fn production_initialization_binds_loader_authority_and_vault_address_ignores_settlement_key() {
+        let (mut config, _) = funded();
+        let program = Pubkey::new_unique();
+        assert!(allowed_mint(&PORTAL_WBTC));
+        assert!(!allowed_mint(&Pubkey::new_unique()));
+        let vault = Pubkey::find_program_address(&vault_seeds(&config), &program).0;
+        assert!(invalid_settlement_key(&config.operator, &config.operator));
+        assert!(invalid_settlement_key(&config.operator, &Pubkey::default()));
+        config.settlement = Pubkey::new_unique();
+        assert_eq!(
+            vault,
+            Pubkey::find_program_address(&vault_seeds(&config), &program).0
+        );
+
+        let program_data = get_program_data_address(&program);
+        let mut lamports = 1;
+        let mut bytes = bincode::serialize(&UpgradeableLoaderState::ProgramData {
+            slot: 123,
+            upgrade_authority_address: Some(config.operator),
+        })
+        .unwrap();
+        // Real loader accounts have the executable bytes after their metadata.
+        bytes.extend_from_slice(&[1, 2, 3]);
+        let account = AccountInfo::new(
+            &program_data,
+            false,
+            false,
+            &mut lamports,
+            &mut bytes,
+            &LOADER_V3,
+            false,
+            0,
+        );
+        assert!(verify_initial_admin(&program, &account, &config.operator).is_ok());
+        assert_eq!(
+            verify_initial_admin(&program, &account, &config.settlement),
+            Err(ProgramError::IncorrectAuthority)
+        );
+        assert_eq!(
+            verify_initial_admin(&Pubkey::new_unique(), &account, &config.operator),
+            Err(ProgramError::InvalidAccountData)
         );
     }
 }

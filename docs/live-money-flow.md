@@ -1,47 +1,33 @@
-# SatMiner wallet and settlement design
+# SatMiner mainnet vault and money flow
 
-SatMiner currently reads finalized wallet holdings and offers wallet-to-wallet swaps. The hosted rounds use simulated WBTC. Live deposits, rounds, and withdrawals require a Solana vault program, a separate WBTC ledger, and the verification below.
+The production-feature vault, funding transaction builder, live round service, and console are implemented in this branch. The release manifest stays blocked until the program and funded reserve are verified on Solana mainnet. The hosted console currently runs practice rounds.
 
-## What the user sees
+## Fund the console
 
-| Surface | Display | Action |
-| --- | --- | --- |
-| Wallet | Connected address and Solana mainnet holdings in Portal WBTC, SOL, and USDC. Show when balances were read. | Connect, switch accounts, refresh, or disconnect. |
-| Console | SatMiner funds available to commit, funds in open positions, and transfers awaiting confirmation. Mark how much can be withdrawn on-chain. | Deposit, commit or extract, withdraw. |
-| Deposit | One ticket. Choose WBTC, SOL, or USDC, enter an amount, and display the resulting WBTC, minimum credit, and fees inline. | One wallet approval per deposit, including an explicitly chosen session allocation if the user enables it. |
-| Withdrawal | Spendable on-chain WBTC, amount, fee, and the connected wallet's destination. | Approve a transfer to the owner's associated WBTC account. |
-| Activity | Deposits, round receipts, checkpoints, and withdrawals. Each settled transfer links to the Solana transaction. | Resume a pending transfer after reload using its original receipt. |
+A user chooses SOL, USDC, or Portal WBTC. SOL and USDC use Jupiter Swap V2 with the exact legacy SPL Portal WBTC mint `3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh`. The unsigned transaction contains the swap, deposit, and optional round allocation. A wallet signs once. The interface shows the quoted and minimum WBTC, the amount allocated to rounds, and the SOL required for fees and account funding.
 
-Display wallet holdings separately from the SatMiner balance. A confirmed swap to the wallet leaves the SatMiner balance unchanged. A deposit shows **Confirming** until the backend validates the finalized receipt. Then show **Credited** and the amount available for a round. A withdrawal awaiting confirmation keeps its original transaction visible. Restore the amount to the balance only once the transfer's failure is definitive. Show unavailable wallet reads separately from zero balances.
+The vault creates an empty token account for each swap and requires its matching Finish instruction in the same transaction. Finish transfers the actual WBTC to the vault, returns temporary account rent, and records the owner and amount under a nonce-bound receipt. An unsuccessful swap, minimum-output check, or allocation rolls back the deposit. Network fees may still apply. Direct WBTC deposits use a checked SPL transfer and finalize against the exact signed transaction and token deltas.
 
-## One transaction for funding
+Wallet holdings, withdrawable WBTC, and round allocations are separate. Preparing an amount changes none of them. A transfer only becomes final after the service validates its original signature and on-chain state. The service writes the signed transaction to durable storage before broadcast, and retries reuse those exact bytes. The browser can resume a pending receipt after reload in the same tab.
 
-- Use the exact Portal WBTC mint `3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh`, eight decimals, and the SPL Token program. Bind funding to the verified cluster and deployed SatMiner program in the release manifest.
-- WBTC deposits use a wallet-signed vault instruction that transfers the exact amount with `TransferChecked` and writes a deposit receipt. The receipt binds owner, mint, nonce, amount, and program.
-- For SOL or USDC, build the Jupiter Swap V2 route with Portal WBTC as output and an intent-specific staging account. The test vault already creates an empty staging account and requires a matching Finish instruction in the same transaction. Finish checks the owner, nonce, deadline, account authority, mint, and actual WBTC received against the displayed minimum. It credits the actual amount, moves it to the vault, returns staging rent and writes the deposit receipt. A failed deposit rolls back both balance movements, with network fees still possible. Mainnet still needs a production vault and transaction assembly and simulation against that deployment.
-- A wallet connection shares an address. Use a one-time, expiring Sign In With Solana challenge to authenticate the owner for persistent live sessions. The signed transaction authorizes the money movement. Wallet discovery and reading balances require no transaction approval.
-- The reconciler checks finalized Solana data and the vault balance change. Deduplicate by cluster, program, and intent nonce, and by transaction signature and event index. A browser callback may prompt reconciliation. The receipt and transfer on-chain determine when to credit and how much.
+[Jupiter Swap V2 Build](https://developers.jup.ag/docs/swap/build) · [Solana transactions](https://solana.com/developers/docs/core/transactions)
 
-Sources: [Jupiter Swap V2 Build](https://developers.jup.ag/docs/swap/build), [Solana transactions](https://solana.com/developers/docs/core/transactions), [Solana wallet authentication](https://solana.com/developers/docs/frontend/messages-and-auth).
+## Commit, extract, and withdraw
 
-## Instant rounds and withdrawable balances
+The wallet binds a random session capability to a specific vault allocation. It authorizes only the bounded stake, house reserve, and expiry. Commit and Extract authenticate that capability and write the accepted action to the round ledger without a wallet request, swap, or Solana RPC call. Each action has a short acceptance window and a stable ID for retries. The ledger reserves the maximum payout when accepting the commitment.
 
-Use a program-controlled customer vault and a funded house reserve. Keep the live ledger in a durable, transactional database with an append-only journal and integer WBTC base units. Practice sessions stay in their own ledger and cannot create real credits.
+Ending a session queues its checkpoint in the round journal. A separate worker builds and signs the settlement transaction with the scoped settlement key. The worker records the exact signed bytes before sending them and confirms the same signature after restart. It pauses new commitments if settlement readiness deteriorates. Finalized free funds can be withdrawn with the owner’s wallet approval, including while deposits and new allocations are paused.
 
-In the first devnet pilot, a user can sign a short-lived session allocation with a maximum loss, per-position limit, and expiry. Bind it to the owner's wallet, the program, and a scoped session key. Within that allocation, Commit and Extract use a signed, expiring request identifier to acknowledge a durable ledger write without a fresh wallet popup, chain confirmation, or swap. Before accepting Commit, lock the stake and reserve the maximum additional payout. Extract, collapse, or refund releases those amounts exactly once. The database transaction returns the same receipt on retry.
+The operator controls round timing and submits the on-chain checkpoint. Successful extraction receipts depend on that checkpoint. If the session expires without a checkpoint, the owner can recover the original allocation, and the house reserve becomes available again. The public practice verifier describes practice mechanics. The live round service has no independent randomness or on-chain ordering proof.
 
-Checkpoints move settled round results to the on-chain withdrawable balance. The on-chain session allocation and its corresponding internal balance represent the same WBTC. Reconcile without double-counting. Verified assets must cover free customer balances, withdrawal holds, and maximum open obligations, including any settlement refunds.
+## Deployment configuration
 
-Owners can withdraw finalized free WBTC to their associated account even when new deposits and rounds are paused. Until checkpointed, session funds and off-chain winnings depend on operator settlement. The first pilot must disclose that dependency. Automatic withdrawal of the latest off-chain balance during an operator outage would require a separate on-chain dispute mechanism. A withdrawal holds the amount once and tracks the same transaction across retries. If the confirmation response is lost, reconcile that signature before releasing the hold or building a replacement.
+Build the `mainnet-vault` feature as described in the [vault ABI](../programs/devnet-vault/README.md). Deploy with a dedicated funded payer, explicit program and buffer signers, and a distinct admin. Initialize the program paused. Fund the house reserve before enabling deposits. A maximum 0.001 WBTC pilot allocation reserves up to 0.01 WBTC through the service. Keep sufficient free reserve for the intended number of simultaneous sessions.
 
-## Round fairness
+`node scripts/mainnet-bootstrap.mjs --help` documents the read-only status check and unsigned initialization and reserve instructions. The status command checks finalized rent, the exact mint, program hash, authority, balances and account locations. The tool accepts public keys and leaves signing and submission outside the tool.
 
-Publish the round rules, input commitment, and ordering policy before taking stakes. Record the accepted layer and action sequence in signed durable receipts. A seed commitment can prove consistency with the later reveal. Independent randomness and verifiable action ordering are required to substantiate a broader fairness claim. Specify the refund behavior for a missing randomness input or a failed round checkpoint.
+The long-running origin uses a private persistent SQLite database on one host with Node 22.13 or newer. The operator provides the finalized mainnet RPC, Jupiter API key, configured public authority addresses, reviewed build byte count and SHA256, scoped settlement key file, and approved wallet exclusions file. The live origin listens on loopback. Its HTTPS gateway uses a project-specific proxy secret and verifies that the backend and public release refer to the same program ID. Only the scoped settlement key goes on the origin host.
 
-## Checks before accepting mainnet funds
+The live origin variable names are `SATMINER_ENABLE_LIVE`, `SATMINER_LIVE_DB`, `SATMINER_LIVE_RPC`, `SATMINER_SETTLEMENT_KEY_FILE`, `SATMINER_SETTLEMENT_AUTHORITY`, `SATMINER_VAULT_PROGRAM`, `SATMINER_VAULT_ADMIN`, `SATMINER_UPGRADE_AUTHORITY`, `SATMINER_VAULT_SHA256`, `SATMINER_VAULT_BYTES`, `SATMINER_EXCLUSIONS_FILE`, `SATMINER_JUPITER_API_KEY`, and `SATMINER_LIVE_PROXY_KEY`. The Vercel gateway also needs `SATMINER_LIVE_ORIGIN` and the same proxy key.
 
-1. Test direct deposits, atomic swap-and-deposit using route fixtures, both positions, and withdrawals in an isolated Solana runtime or a test cluster. Separately simulate SOL and USDC mainnet routes against the verified vault accounts.
-2. Verify malformed or expired quotes, slippage, wrong mint, bounced transaction, duplicate receipt, unsolicited transfers, and replayed authorization. Exercise concurrent Commit and Withdraw, reserve exhaustion, reconnect, and recovery after a service crash.
-3. Demonstrate reconciliation from the chain and a ledger restore. Check that the withdrawal path for finalized funds works during an operator outage and that the relayer cannot redirect or sweep idle user funds.
-4. Review the vault program, session permissions, solvency, randomness, and withdrawal path independently. Publish program IDs, build artifacts, and the operator's permissions. Confirm market eligibility for real-money rounds before enabling them.
-5. Fund the house reserve, verify the deposit destination, and begin with a capped release. Keep user-facing status and transaction history accurate during downtime and payout delays.
+Before publishing the verified manifest and opening deposits, verify the deployed loader authority, compiled bytecode, exact mint, funded reserve, and settlement signer. Simulate complete SOL and USDC transactions against the deployed vault and verify a capped round and owner withdrawal. The initial service keeps 512 historical session records per database, and stops admitting new funding at capacity. Plan archival before expanding the pilot.

@@ -39,7 +39,7 @@ export function renderSwapBalance(symbol) {
   payBalance.hidden = !address || !symbol;
   if (payBalance.hidden) return;
   if (snapshot) {
-    payBalance.textContent = `Balance: ${formatSwapUnits(snapshot.balances[symbol], SWAP_ASSETS[symbol].decimals)} ${symbol}`;
+    payBalance.textContent = `Balance: ${formatSwapUnits(snapshot.balances[symbol], SWAP_ASSETS[symbol]?.decimals ?? 8)} ${symbol}`;
   } else {
     payBalance.textContent = inFlight ? 'Reading balance…' : 'Balance unavailable';
   }

@@ -8,7 +8,8 @@ ENV NODE_ENV=production \
 
 RUN install -d -m 0700 -o node -g node /var/lib/satminer
 
-COPY package.json deployment.json server.mjs ./
+COPY package.json package-lock.json deployment.json server.mjs ./
+RUN npm ci --omit=dev --ignore-scripts
 COPY app/ ./app/
 COPY lib/ ./lib/
 COPY server/ ./server/

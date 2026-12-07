@@ -40,14 +40,18 @@ function allocationFor(proof, key) {
   return { id: proof.id, owner, playerStake, houseReserve, expiresAt: proof.expiresAt };
 }
 
-function actionFor(input) {
+function actionFor(input, network) {
   try {
     const { requestId, action } = input;
     if (typeof requestId !== 'string' || !actionIdPattern.test(requestId)) throw new Error('Invalid request ID.');
     if (action === 'close') return { requestId, action };
+    const expiry = network === 'mainnet-beta' ? { expiresAt: input.expiresAt } : {};
+    if (network === 'mainnet-beta' && (!Number.isSafeInteger(expiry.expiresAt) || expiry.expiresAt <= 0)) {
+      throw new Error('A live action deadline is required.');
+    }
     const roundId = units(input.roundId, 'round ID');
     if (!roundId) throw new Error('Invalid round ID.');
-    if (action === 'extract' && positions.includes(input.id)) return { requestId, action, roundId, id: input.id };
+    if (action === 'extract' && positions.includes(input.id)) return { requestId, action, roundId, id: input.id, ...expiry };
     if (action !== 'commit' || !Array.isArray(input.positions) || input.positions.length < 1 || input.positions.length > 2) {
       throw new Error('Select one or two positions.');
     }
@@ -57,7 +61,7 @@ function actionFor(input) {
       return { id, stake: amount, requestedCapFp: assertMultiplier(units(requestedCapFp, 'extraction cap')) };
     }).sort((a, b) => a.id.localeCompare(b.id));
     if (commitments.length === 2 && commitments[0].id === commitments[1].id) throw new Error('Duplicate position.');
-    return { requestId, action, roundId, positions: commitments };
+    return { requestId, action, roundId, positions: commitments, ...expiry };
   } catch (cause) {
     throw fault(400, 'Invalid devnet mining action.', cause);
   }
@@ -83,9 +87,9 @@ function assertAllocation(record) {
   }
 }
 
-function result(record, time, receipt = null) {
+function result(record, time, receipt = null, network = 'devnet') {
   const snapshot = structuredClone(record.session.snapshot);
-  const receiptId = (id) => id && `devnet:${record.allocation.id}:${id.slice('practice:'.length)}`;
+  const receiptId = (id) => id && `${network}:${record.allocation.id}:${id.slice('practice:'.length)}`;
   snapshot.practice = false;
   snapshot.history = snapshot.history.map((item) => ({ ...item, practice: false, receiptId: receiptId(item.receiptId) }));
   for (const rig of Object.values(snapshot.round?.rigs ?? {})) rig.receiptId = receiptId(rig.receiptId);
@@ -93,7 +97,7 @@ function result(record, time, receipt = null) {
   snapshot.canQueue = !record.closed && time < record.allocation.expiresAt && record.session.canQueue;
   snapshot.queueDeadline = snapshot.round?.phase === 'queued' ? record.dueAt : 0;
   return {
-    network: 'devnet',
+    network,
     expiresAt: record.allocation.expiresAt,
     snapshot,
     receipt: receipt ? { ...receipt } : null,
@@ -113,6 +117,7 @@ function result(record, time, receipt = null) {
  */
 export function createDevnetRounds({
   verifyAllocation, load, persist,
+  network = 'devnet',
   clock = Date.now,
   random = () => randomBytes(32),
   queueMs = 2_500,
@@ -120,6 +125,8 @@ export function createDevnetRounds({
   maxSessions = 64,
   maxActions = 512,
 } = {}) {
+  if (!['devnet', 'mainnet-beta'].includes(network)) throw new Error('Invalid funded ledger network.');
+  const view = (record, time, receipt) => result(record, time, receipt, network);
   for (const dependency of [verifyAllocation, load, persist, clock, random]) {
     if (typeof dependency !== 'function') throw new TypeError('Devnet ledger dependencies are required.');
   }
@@ -144,7 +151,7 @@ export function createDevnetRounds({
     const saved = await load();
     if (saved != null) {
       const data = JSON.parse(saved);
-      if (data.schema !== 1 || data.network !== 'devnet' || data.config !== config
+      if (data.schema !== 1 || data.network !== network || data.config !== config
           || !Array.isArray(data.records) || data.records.length > maxSessions
           || !Number.isSafeInteger(data.time) || data.time < 0) throw new Error('Invalid devnet ledger.');
       latestTime = Math.max(latestTime, data.time);
@@ -204,7 +211,7 @@ export function createDevnetRounds({
     assertAllocation(record);
     const book = new Map(records).set(key, record);
     const contents = wire({
-      schema: 1, network: 'devnet', config, time: appliedTime,
+      schema: 1, network, config, time: appliedTime,
       records: [...book].map(([capabilityKey, item]) => [capabilityKey, {
         ...item,
         session: item.session.serialize(),
@@ -250,11 +257,30 @@ export function createDevnetRounds({
   }
 
   return {
+    ready: () => run(() => true),
+    available: () => run(() => records.size < maxSessions),
+
+    checkpoints() {
+      return run(async (time) => {
+        const checkpoints = [];
+        for (const [key, current] of records) {
+          if (!current.closed && time >= current.allocation.expiresAt) {
+            const advanced = await advance(current, time);
+            if (advanced.session.hasPending) throw new Error('Expired funded round did not settle.');
+            await save(key, { ...advanced, closed: true });
+          }
+          const checkpoint = view(records.get(key), time).checkpoint;
+          if (checkpoint) checkpoints.push({ ...checkpoint, expiresAt: current.allocation.expiresAt });
+        }
+        return checkpoints.sort((first, second) => first.expiresAt - second.expiresAt);
+      });
+    },
+
     async open({ token, proof }) {
       const key = capability(token);
       const existing = await run(async (time) => {
         const record = records.get(key);
-        return record ? result(record, time) : null;
+        return record ? view(record, time) : null;
       });
       if (existing) return existing;
       let allocation;
@@ -264,7 +290,7 @@ export function createDevnetRounds({
         if (records.has(key)) {
           const record = records.get(key);
           if (record.allocation.id !== allocation.id) throw fault(409, 'This capability belongs to another allocation.');
-          return result(record, time);
+          return view(record, time);
         }
         if (records.size >= maxSessions) throw fault(429, 'Devnet session limit reached.');
         if (time + roundDuration >= allocation.expiresAt
@@ -278,7 +304,7 @@ export function createDevnetRounds({
           session: new PracticeSession(sessionOptions(allocation)), actions: new Map(), dueAt: null,
         };
         await save(key, record);
-        return result(record, time);
+        return view(record, time);
       });
     },
 
@@ -288,13 +314,13 @@ export function createDevnetRounds({
         const record = requireRecord(key);
         const next = await advance(record, time);
         if (next !== record) await save(key, next);
-        return result(next, time);
+        return view(next, time);
       });
     },
 
-    act(token, input) {
+    act(token, input, { canCommit = true } = {}) {
       const key = capability(token);
-      const command = actionFor(input);
+      const command = actionFor(input, network);
       return run(async (time) => {
         const current = requireRecord(key);
         const fingerprint = wire(command);
@@ -303,8 +329,12 @@ export function createDevnetRounds({
           if (previous.fingerprint !== fingerprint) throw fault(409, 'This request ID belongs to another action.');
           const updated = await advance(current, time);
           if (updated !== current) await save(key, updated);
-          return result(updated, time, previous.receipt);
+          return view(updated, time, previous.receipt);
         }
+        if (command.expiresAt !== undefined && (time >= command.expiresAt || command.expiresAt > time + 10_000)) {
+          throw fault(409, 'The action expired. Check the current round.');
+        }
+        if (!canCommit && command.action === 'commit') throw fault(409, 'Settlement is recovering. New commitments are paused.');
         if (current.closed) throw fault(409, 'This devnet session is closed.');
         if (current.actions.size >= maxActions && command.action !== 'close') throw fault(429, 'Devnet action limit reached. Close this session.');
         const advanced = await advance(current, time);
@@ -346,7 +376,7 @@ export function createDevnetRounds({
         };
         next.actions.set(command.requestId, { fingerprint, receipt });
         await save(key, next);
-        return result(next, time, receipt);
+        return view(next, time, receipt);
       });
     },
   };

@@ -44,19 +44,21 @@ function encodeAddress(bytes) {
   return encoded;
 }
 
-// Jupiter returns v0 wire transactions. Locate the taker among the static
-// signers so the wallet response can be checked before it is submitted.
-function parseTransaction(bytes, address) {
+// Locate the owner among the static signers so the wallet response can be
+// checked against the original legacy or v0 wire transaction.
+export function parseWalletTransaction(bytes, address) {
   const count = bytes[0];
   const offset = 1 + count * 64;
   const message = bytes.subarray(offset);
-  if (!count || count > 12 || bytes.length > 1232 || message[0] !== 0x80 || message[1] !== count) {
+  const versioned = message[0] === 0x80;
+  const headerOffset = Number(versioned);
+  if (!count || count > 12 || bytes.length > 1232 || message[headerOffset] !== count) {
     throw new Error('Unsupported transaction');
   }
-  let keyOffset = 5;
-  let keyCount = message[4];
-  if (keyCount >= 128 && message[5] < 128) {
-    keyCount = (keyCount & 127) + (message[5] << 7);
+  let keyOffset = headerOffset + 4;
+  let keyCount = message[keyOffset - 1];
+  if (keyCount >= 128 && message[keyOffset] < 128) {
+    keyCount = (keyCount & 127) + (message[keyOffset] << 7);
     keyOffset++;
   }
   if (keyCount < count || keyCount > 256 || message.length < keyOffset + keyCount * 32 + 34) {
@@ -92,7 +94,8 @@ export async function requestSwapQuote({ asset, amount, address, signal }) {
     throw new Error('The quote is unavailable or expired. Refresh the quote.');
   }
   const transaction = Uint8Array.from(atob(order.transaction), (char) => char.charCodeAt(0));
-  const signer = parseTransaction(transaction, address);
+  if (transaction[1 + transaction[0] * 64] !== 0x80) throw new Error('Unsupported swap transaction.');
+  const signer = parseWalletTransaction(transaction, address);
   const feeFields = [
     [order.signatureFeeLamports, order.signatureFeePayer],
     [order.prioritizationFeeLamports, order.prioritizationFeePayer],
@@ -106,7 +109,7 @@ export async function requestSwapQuote({ asset, amount, address, signal }) {
     requestId: order.requestId, lastValidBlockHeight: /^\d{1,20}$/.test(order.lastValidBlockHeight) ? String(order.lastValidBlockHeight) : undefined };
 }
 
-export async function signSwap(quote, feature, account) {
+export async function signWalletTransaction(quote, feature, account) {
   const [{ signedTransaction }] = await feature.signTransaction({ account, chain: 'solana:mainnet', transaction: quote.transaction.slice() });
   if (!(signedTransaction instanceof Uint8Array) || signedTransaction.length !== quote.transaction.length) {
     throw new Error('Wallet returned a different transaction.');
@@ -114,13 +117,15 @@ export async function signSwap(quote, feature, account) {
   const { message, key, signatureOffset } = quote.signer;
   const signedMessage = signedTransaction.subarray(signedTransaction.length - message.length);
   if (signedTransaction[0] !== quote.transaction[0] || !message.every((byte, index) => byte === signedMessage[index])) {
-    throw new Error('Wallet changed the swap transaction.');
+    throw new Error('Wallet changed the transaction.');
   }
   const publicKey = await crypto.subtle.importKey('raw', key, 'Ed25519', false, ['verify']);
   const signature = signedTransaction.subarray(signatureOffset, signatureOffset + 64);
   if (!await crypto.subtle.verify('Ed25519', publicKey, signature, message)) throw new Error('Invalid wallet signature.');
   return signedTransaction;
 }
+
+export const signSwap = signWalletTransaction;
 
 export function swapSignature(bytes) {
   const signature = bytes.subarray(1, 65);

@@ -7,7 +7,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "regions": ["lhr1"],
-  "functions": { "api/satminer.js": { "maxDuration": 10 } },
+  "functions": { "api/satminer.js": { "maxDuration": 10, "includeFiles": "deployment.json" } },
   "headers": [
     {
       "source": "/:path*",
@@ -23,6 +23,7 @@
     { "source": "/api/bitcoin/transactions", "destination": "/api/satminer?view=transactions" },
     { "source": "/api/wbtc/price", "destination": "/api/satminer?view=price" },
     { "source": "/api/wallet/stats", "destination": "/api/satminer?view=wallet-stats" },
+    { "source": "/api/live/:operation", "destination": "/api/satminer?view=live-:operation" },
     { "source": "/api/release", "destination": "/deployment.json" },
     { "source": "/api/practice/ledger", "destination": "/api/satminer?view=practice-read" },
     { "source": "/api/practice/ledger/session", "destination": "/api/satminer?view=practice-session" },

@@ -1,5 +1,6 @@
 import { assertU64, payoutFor } from '/lib/amounts.mjs';
 import { canonicalCapFp } from '/lib/round-math.mjs';
+import { liveRequest } from './live-client.mjs';
 
 const ENDPOINT = '/api/practice/ledger';
 const PENDING_KEY = 'satminer.server-practice.pending.v1';
@@ -17,23 +18,25 @@ class LedgerRejection extends Error {
   }
 }
 
-function savedAction() {
+function savedAction(key, live) {
   try {
-    const action = JSON.parse(sessionStorage.getItem(PENDING_KEY));
-    if (/^\d{13}\.[a-f0-9-]{36}$/.test(action?.requestId) && Number.isSafeInteger(action.expiresAt) && ['commit', 'extract', 'reset'].includes(action.action)) return action;
+    const action = JSON.parse(sessionStorage.getItem(key));
+    const pattern = live ? /^[a-f0-9-]{36}$/ : /^\d{13}\.[a-f0-9-]{36}$/;
+    const allowed = live ? ['commit', 'extract', 'close'] : ['commit', 'extract', 'reset'];
+    if (pattern.test(action?.requestId) && Number.isSafeInteger(action.expiresAt) && allowed.includes(action.action)) return action;
   } catch { /* Storage is optional for practice. */ }
   return null;
 }
 
-function saveAction(action) {
+function saveAction(key, action) {
   try {
-    if (action) sessionStorage.setItem(PENDING_KEY, JSON.stringify(action));
-    else sessionStorage.removeItem(PENDING_KEY);
+    if (action) sessionStorage.setItem(key, JSON.stringify(action));
+    else sessionStorage.removeItem(key);
   } catch { /* In-page retries still work without storage. */ }
 }
 
 export class ServerPractice {
-  #pending = savedAction();
+  #pending;
   #reading;
   #sending = false;
   #timer;
@@ -42,8 +45,15 @@ export class ServerPractice {
   #nextConnectionAttempt = 0;
   #onChange;
   #onResult;
+  #live;
+  #key;
+  #stopped = false;
+  #lifecycle = new AbortController();
 
-  constructor(onChange, onResult) {
+  constructor(onChange, onResult, live = null) {
+    this.#live = live;
+    this.#key = live ? `${PENDING_KEY}.live.${live.owner}.${live.epoch}` : PENDING_KEY;
+    this.#pending = savedAction(this.#key, live);
     this.snapshot = null;
     this.status = this.#pending ? 'reconciling' : 'connecting';
     this.#onChange = onChange;
@@ -51,7 +61,7 @@ export class ServerPractice {
   }
 
   get available() { return this.status === 'connected' && !this.#pending; }
-  get canQueue() { return this.available && (!this.snapshot.round || ['queued', 'closed'].includes(this.snapshot.round.phase)); }
+  get canQueue() { return this.available && (this.#live ? this.snapshot.canQueue : (!this.snapshot.round || ['queued', 'closed'].includes(this.snapshot.round.phase))); }
   get pendingAction() { return this.#pending; }
   get now() { return Date.now() + this.#offset; }
 
@@ -72,9 +82,16 @@ export class ServerPractice {
   start() {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) void this.refresh();
-    });
-    window.addEventListener('online', () => void this.refresh());
+    }, { signal: this.#lifecycle.signal });
+    window.addEventListener('online', () => void this.refresh(), { signal: this.#lifecycle.signal });
     void this.refresh();
+  }
+
+  stop() {
+    this.#stopped = true;
+    this.#lifecycle.abort();
+    this.#reading?.abort();
+    clearTimeout(this.#timer);
   }
 
   send(command) {
@@ -82,10 +99,10 @@ export class ServerPractice {
     const expiresAt = Math.round(this.now + (command.action === 'extract' ? 1800 : 4000));
     this.#pending = {
       ...command,
-      requestId: `${expiresAt}.${crypto.randomUUID()}`,
+      requestId: this.#live ? crypto.randomUUID() : `${expiresAt}.${crypto.randomUUID()}`,
       expiresAt,
     };
-    saveAction(this.#pending);
+    saveAction(this.#key, this.#pending);
     this.#reading?.abort();
     clearTimeout(this.#timer);
     this.#onChange();
@@ -94,7 +111,7 @@ export class ServerPractice {
 
   async refresh() {
     clearTimeout(this.#timer);
-    if (this.#reading || this.#sending || this.status === 'expired') return;
+    if (this.#stopped || this.#reading || this.#sending || this.status === 'expired') return;
     if (this.#pending) {
       await this.#submit();
       return;
@@ -103,7 +120,8 @@ export class ServerPractice {
     const controller = new AbortController();
     this.#reading = controller;
     try {
-      const snapshot = await this.#request(this.#bootstrapped ? '' : '/session', this.#bootstrapped ? undefined : {}, controller.signal);
+      const opening = this.#live ? { token: this.#live.token, proof: { owner: this.#live.owner, epoch: this.#live.epoch } } : {};
+      const snapshot = await this.#request(this.#bootstrapped ? '' : '/session', this.#bootstrapped ? undefined : opening, controller.signal);
       if (controller.signal.aborted) return;
       this.#bootstrapped = true;
       this.#nextConnectionAttempt = 0;
@@ -136,14 +154,14 @@ export class ServerPractice {
       this.#forget();
       this.#bootstrapped = true;
       this.#receive(snapshot, 'connected');
-      this.#onResult(command, null);
+      if (!this.#stopped) this.#onResult(command, null);
     } catch (cause) {
       if (cause instanceof LedgerRejection) {
         this.#forget();
         this.#bootstrapped = true;
         const status = cause.status === 401 ? 'expired' : 'syncing';
         this.#receive(this.snapshot, status);
-        this.#onResult(command, cause);
+        if (!this.#stopped) this.#onResult(command, cause);
       } else {
         this.#receive(this.snapshot, 'reconciling');
       }
@@ -155,10 +173,11 @@ export class ServerPractice {
 
   #forget() {
     this.#pending = null;
-    saveAction(null);
+    saveAction(this.#key, null);
   }
 
   #receive(snapshot, status) {
+    if (this.#stopped) return;
     const previous = this.snapshot;
     const previousStatus = this.status;
     this.snapshot = snapshot;
@@ -167,7 +186,7 @@ export class ServerPractice {
   }
 
   #schedule() {
-    if (document.hidden || this.status === 'expired') return;
+    if (this.#stopped || document.hidden || this.status === 'expired') return;
     const busyRound = ['queued', 'active'].includes(this.snapshot?.round?.phase);
     const delay = this.status === 'syncing' ? 0 : this.status !== 'connected' ? 1500 : busyRound ? 180 : 4000;
     this.#timer = setTimeout(() => void this.refresh(), Math.max(delay, this.#nextConnectionAttempt - Date.now()));
@@ -176,10 +195,26 @@ export class ServerPractice {
   async #request(path, body, cancellation) {
     const start = Date.now();
     const timeout = AbortSignal.timeout(2200);
+    const signal = cancellation ? AbortSignal.any([timeout, cancellation]) : timeout;
+    if (this.#live) {
+      let data;
+      try {
+        data = await liveRequest(path.slice(1) || 'snapshot', { body, token: path === '/session' ? undefined : this.#live.token, signal });
+      } catch (cause) {
+        if ([400, 401, 403, 409, 410, 422, 429].includes(cause.status)) throw new LedgerRejection(cause.status, cause.message);
+        throw cause;
+      }
+      const state = this.#readState(data, false);
+      this.settlement = data.settlement ?? (data.checkpoint?.id ? { id: `settlement:${data.checkpoint.id}` } : this.settlement);
+      this.expiresAt = Number.isSafeInteger(data.expiresAt) ? data.expiresAt : this.expiresAt;
+      const time = data.serverTime ?? state.serverTime;
+      if (Number.isSafeInteger(time)) this.#offset = time - Math.round((start + Date.now()) / 2);
+      return state;
+    }
     const response = await fetch(`${ENDPOINT}${path}`, {
       cache: 'no-store',
       credentials: 'same-origin',
-      signal: cancellation ? AbortSignal.any([timeout, cancellation]) : timeout,
+      signal,
       ...(body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
     if (response.status >= 400 && response.status < 500) {
@@ -190,16 +225,22 @@ export class ServerPractice {
       throw rejection;
     }
     if (!response.ok) throw new Error('Practice server unavailable.');
-    const data = JSON.parse(await response.text(), (key, value) => {
+    const data = await response.json();
+    const state = this.#readState(data, true);
+    if (!cancellation?.aborted && Number.isSafeInteger(data.serverTime)) this.#offset = data.serverTime - Math.round((start + Date.now()) / 2);
+    return state;
+  }
+
+  #readState(data, practice) {
+    const state = JSON.parse(JSON.stringify(data?.snapshot ?? null), (key, value) => {
       if (integerFields.has(key) && value !== null) return readInteger(value);
       if (key === 'id' && /^\d+$/.test(value)) return readInteger(value);
       return value;
     });
-    const state = data?.snapshot;
-    if (state?.practice !== true || typeof state.balance !== 'bigint' || !Array.isArray(state.history) || !Number.isSafeInteger(state.queueDeadline)) {
-      throw new Error('Invalid practice state.');
+    if ((!practice && data?.network !== 'mainnet-beta') || state?.practice !== practice || typeof state.balance !== 'bigint'
+      || !Array.isArray(state.history) || !Number.isSafeInteger(state.queueDeadline)) {
+      throw new Error('Invalid round state.');
     }
-    if (!cancellation?.aborted && Number.isSafeInteger(data.serverTime)) this.#offset = data.serverTime - Math.round((start + Date.now()) / 2);
     return state;
   }
 }

@@ -314,6 +314,40 @@
   overflow-wrap: anywhere;
 }
 #wallet-stats-status { margin-top: 7px; padding-inline: 2px; }
+.wallet-funds {
+  margin-top: 16px;
+  padding: 15px 14px;
+  border: 1px solid #65513b;
+  border-radius: 11px;
+  background: #26231e;
+}
+.wallet-funds h3 { margin: 0 0 6px; font-size: 14px; font-weight: 640; }
+.wallet-fund-balances { margin: 0; }
+.wallet-fund-balances > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block: 6px;
+}
+.wallet-fund-balances dt { color: #d3c7b8; font-size: 12px; }
+.wallet-fund-balances dd { margin: 0; display: flex; align-items: baseline; gap: 6px; overflow-wrap: anywhere; }
+.wallet-fund-balances dd strong { font-weight: 610; font-variant-numeric: tabular-nums; }
+.wallet-fund-balances dd small { color: #baa88f; font-size: 10px; }
+.wallet-fund-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.wallet-fund-actions button {
+  min-height: 44px;
+  padding: 6px 11px;
+  border: 1px solid #66513a;
+  border-radius: 7px;
+  background: #30281e;
+  color: #f7d5ae;
+  font-size: 12px;
+  font-weight: 620;
+}
+.wallet-fund-actions button:hover:not(:disabled) { background: #443321; }
+#wallet-funds-note { margin-top: 7px; }
 .wallet-btc {
   display: inline-grid;
   place-items: center;
@@ -496,6 +530,16 @@
   transform: none;
   content: '$';
 }
+.wallet-pair[data-asset='WBTC'] .wallet-token-icon { background: #e9a45c; color: #331d0b; }
+.wallet-pair[data-asset='WBTC'] .wallet-token-icon::before {
+  width: auto;
+  height: auto;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  content: '₿';
+}
+.wallet-token-picker:has(select:disabled)::after { display: none; }
 .wallet-swap-output { padding-top: 18px; }
 .wallet-swap-output > div > span { gap: 7px; padding: 0 9px; border-color: transparent; background: transparent; }
 .wallet-swap-output output[aria-busy='true'] { color: #a3b0b3; }

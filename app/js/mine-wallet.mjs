@@ -1,7 +1,8 @@
 import { assertPublicKey, WBTC_MINT } from '/lib/wbtc.mjs';
 import { observeSolanaWallets } from './standard-wallets.mjs';
-import { SWAP_ASSETS, executeSwap, formatSwapUnits, parseSwapAmount, requestSwapQuote, signSwap, swapSignature } from './wbtc-swap.mjs';
+import { SWAP_ASSETS, executeSwap, formatSwapUnits, parseSwapAmount, requestSwapQuote, signSwap, signWalletTransaction, swapSignature } from './wbtc-swap.mjs';
 import { refreshWalletBalances, renderSwapBalance, setBalanceAddress } from './wallet-balances.mjs';
+import { createSessionCapability, depositsOpen, getLiveSession, keepSession, keepTransfer, liveReady, liveStatus, liveUnits, prepareTransfer, readTransfer, rememberedSession, rememberedTransfer, setLiveSession, submitTransfer } from './live-client.mjs';
 
 const MAINNET = 'solana:mainnet';
 const EXCLUDED_ACCOUNT_DIGEST = 'bec25d2f90a17d738d4a684493e16e1fded81c07830226e8432176601ee45f85';
@@ -40,6 +41,33 @@ let lastQuoteStarted = -Infinity;
 let swapStage = 'entry';
 let dialogOpen = 0;
 let dialogTrigger = trigger;
+let live = false;
+let transferKind = 'deposit';
+let accountFunds;
+let fundsReading;
+let transfer;
+let transferReading;
+let transferTimer;
+let waitingSettlement;
+const transferLabels = { deposit: 'Deposit', withdraw: 'Withdraw', allocate: 'Enable rounds', refund: 'Recover WBTC' };
+const assetDecimals = () => SWAP_ASSETS[assetInput.value]?.decimals ?? 8;
+
+function clearLiveAccount() {
+  accountFunds = undefined;
+  if (live) {
+    element('wallet-funds-free').textContent = 'Unavailable';
+    element('wallet-funds-stake').textContent = 'Unavailable';
+    element('wallet-funds-note').hidden = true;
+  }
+  fundsReading?.abort();
+  fundsReading = undefined;
+  transfer = undefined;
+  transferReading = undefined;
+  waitingSettlement = undefined;
+  clearTimeout(transferTimer);
+  if (live && ['signing', 'submitting'].includes(swapStage)) clearQuote();
+  if (getLiveSession()) setLiveSession(null);
+}
 
 function renderIcon(node, provider) {
   node.textContent = provider.name.trim().charAt(0).toUpperCase();
@@ -91,6 +119,7 @@ function clearAccount() {
   unsubscribe = undefined;
   wallet = undefined;
   account = undefined;
+  clearLiveAccount();
   setBalanceAddress(undefined);
   walletAddress.textContent = '';
   walletAddress.removeAttribute('title');
@@ -105,6 +134,7 @@ async function showAccount(provider, accounts) {
   const update = ++version;
   // Discard an order as soon as its signer may have changed.
   account = undefined;
+  clearLiveAccount();
   setBalanceAddress(undefined);
   if (swapStage === 'entry' || swapStage === 'review') clearQuote();
   walletAddress.textContent = '';
@@ -127,6 +157,11 @@ async function showAccount(provider, accounts) {
     showStatus();
     renderView();
     if (dialog.open) void refreshWalletBalances();
+    if (live) {
+      transfer = rememberedTransfer(address);
+      if (transfer) void reconcileTransfer();
+      else void refreshFunds();
+    }
     scheduleQuote();
   } catch {
     if (wallet !== provider || version !== update) return;
@@ -153,7 +188,7 @@ async function connect(provider) {
     await showAccount(provider, accounts);
     if (account && resumeSwap) {
       resumeSwap = false;
-      openSwap();
+      if (live) showTransfer(); else openSwap();
     }
   } catch {
     clearAccount();
@@ -174,33 +209,55 @@ const shortAddress = (address) => address.slice(0, 6) + '…' + address.slice(-5
 
 function renderView() {
   const swapping = view === 'swap';
-  title.textContent = swapping ? 'Swap to WBTC' : account ? 'Your wallet' : 'Connect wallet';
+  title.textContent = swapping ? live ? transferLabels[transferKind] : 'Swap to WBTC' : account ? 'Your wallet' : 'Connect wallet';
   walletSwitch.setAttribute('aria-pressed', String(!swapping));
   swapSwitch.setAttribute('aria-pressed', String(swapping));
   element('wallet-connect').hidden = swapping || Boolean(account);
   element('wallet-connected').hidden = swapping || !account;
   element('wallet-stats').hidden = swapping || !account;
+  element('wallet-funds').hidden = swapping || !account || !live;
   element('wallet-footnote').hidden = swapping;
   status.hidden = swapping || !status.textContent;
   form.hidden = !swapping;
   const addressNote = element('wallet-swap-account');
   addressNote.hidden = !account;
   addressNote.textContent = account ? `${wallet.name} · ${shortAddress(account.address)}` : '';
-  renderSwapBalance(assetInput.value);
-  const editable = swapStage === 'entry' || swapStage === 'review';
-  amountInput.disabled = assetInput.disabled = !editable;
+  if (!live || transferKind === 'deposit') renderSwapBalance(assetInput.value);
+  else {
+    renderSwapBalance(undefined);
+    const payBalance = element('wallet-pay-balance');
+    payBalance.hidden = !accountFunds;
+    payBalance.textContent = accountFunds ? `${formatSwapUnits(transferKind === 'refund' ? accountFunds.stake : accountFunds.free, 8)} WBTC available` : '';
+  }
+  const editable = (swapStage === 'entry' || swapStage === 'review') && !transfer;
+  amountInput.disabled = !editable || (live && transferKind === 'refund');
+  assetInput.disabled = !editable || (live && transferKind !== 'deposit');
   const waitingForQuote = Boolean(quoting || quoteDebounce);
   submit.disabled = (swapStage === 'entry' && (!amountInput.value.trim() || waitingForQuote || pending))
     || swapStage === 'signing' || swapStage === 'submitting';
   receive.setAttribute('aria-busy', String(waitingForQuote));
   submit.textContent = {
-    entry: pending ? 'Connecting…' : waitingForQuote ? 'Getting quote…' : !amountInput.value.trim() ? 'Enter amount' : account ? 'Get quote' : 'Connect wallet',
-    review: 'Swap',
+    entry: pending ? 'Connecting…' : waitingForQuote ? 'Getting quote…' : live && !account ? 'Connect wallet' : !amountInput.value.trim() ? 'Enter amount' : account ? 'Get quote' : 'Connect wallet',
+    review: live ? transferLabels[transferKind] : 'Swap',
     signing: 'Approve in your wallet…',
-    submitting: 'Confirming swap…',
+    submitting: live ? 'Confirming on Solana…' : 'Confirming swap…',
     done: 'Done',
     unknown: 'Done',
   }[swapStage];
+  if (live) {
+    if (!account && swapStage === 'entry') submit.disabled = pending;
+    const locked = Boolean(transfer) || ['signing', 'submitting'].includes(swapStage);
+    swapSwitch.hidden = !depositsOpen() && !transfer;
+    swapTrigger.hidden = !depositsOpen() && !transfer;
+    swapSwitch.disabled = swapStage === 'signing' || swapStage === 'submitting' && !transfer;
+    swapSwitch.textContent = transfer ? 'Transfer status' : 'Deposit';
+    swapTrigger.textContent = transfer ? 'Transfer' : 'Deposit';
+    element('wallet-withdraw').disabled = locked || !accountFunds?.free;
+    element('wallet-allocate').hidden = !depositsOpen() || !accountFunds?.free || Boolean(accountFunds?.stake);
+    element('wallet-allocate').disabled = locked;
+    element('wallet-refund').hidden = !accountFunds?.stake || !fundsExpired(accountFunds);
+    element('wallet-refund').disabled = locked;
+  }
 }
 
 function showSwapStatus(message = '', tone = '') {
@@ -217,9 +274,10 @@ function clearQuote(message) {
   clearTimeout(quoteTimer);
   quote = undefined;
   swapStage = 'entry';
-  element('wallet-swap-receive-label').textContent = 'You receive';
+  element('wallet-swap-receive-label').textContent = live ? (transferKind === 'withdraw' ? 'To your wallet' : transferKind === 'allocate' ? 'Round balance' : 'SatMiner receives') : 'You receive';
   receive.textContent = amountInput.value.trim() ? '—' : '0.00';
   element('wallet-quote-details').hidden = true;
+  element('wallet-swap-allocation-row').hidden = true;
   transactionLink.hidden = true;
   transactionLink.removeAttribute('href');
   showSwapStatus(message);
@@ -227,22 +285,27 @@ function clearQuote(message) {
 }
 
 function openSwap() {
+  if (live) {
+    if (transfer || swapStage === 'signing' || swapStage === 'submitting') { view = 'swap'; renderView(); return; }
+    if (!depositsOpen()) return;
+    if (view !== 'swap' || transferKind !== 'deposit') configureTransfer('deposit');
+  }
   view = 'swap';
   renderView();
   scheduleQuote();
 }
 
 function showWallet() {
-  if (swapStage === 'entry' || swapStage === 'review') clearQuote();
+  if (!transfer && (swapStage === 'entry' || swapStage === 'review')) clearQuote();
   view = 'wallet';
   resumeSwap = false;
   renderView();
 }
 
 function scheduleQuote(delay = 350) {
-  if (!dialog.open || view !== 'swap' || !account || swapStage !== 'entry' || quoting || !amountInput.value.trim()) return;
+  if (!dialog.open || view !== 'swap' || !account || swapStage !== 'entry' || quoting || transfer || !amountInput.value.trim()) return;
   try {
-    parseSwapAmount(amountInput.value, SWAP_ASSETS[assetInput.value].decimals);
+    parseSwapAmount(amountInput.value, assetDecimals());
   } catch {
     return;
   }
@@ -251,7 +314,7 @@ function scheduleQuote(delay = 350) {
   quoteDebounce = setTimeout(() => {
     quoteDebounce = undefined;
     void reviewSwap();
-  }, Math.max(delay, lastQuoteStarted + 2050 - performance.now()));
+  }, Math.max(delay, lastQuoteStarted + (live ? 1000 : 2050) - performance.now()));
   renderView();
 }
 
@@ -265,7 +328,10 @@ async function reviewSwap() {
   }
   try {
     const asset = SWAP_ASSETS[assetInput.value];
-    const amount = parseSwapAmount(amountInput.value, asset.decimals);
+    const amount = parseSwapAmount(amountInput.value, assetDecimals());
+    const owner = account.address;
+    const kind = transferKind;
+    const assetName = assetInput.value;
     const controller = new AbortController();
     quoting = controller;
     lastQuoteStarted = performance.now();
@@ -273,23 +339,36 @@ async function reviewSwap() {
     renderView();
     showSwapStatus();
     try {
-      const next = await requestSwapQuote({ asset, amount, address: account.address, signal: controller.signal });
+      let next;
+      if (live) {
+        const capability = ['deposit', 'allocate'].includes(kind) && !accountFunds?.stake ? await createSessionCapability() : null;
+        const request = { owner, kind, asset: assetName, amount,
+          ...(capability ? { sessionDigest: capability.sessionDigest } : {}),
+          ...(kind === 'refund' ? { epoch: String(accountFunds?.epoch) } : {}) };
+        const prepared = await prepareTransfer(request, controller.signal);
+        next = { ...prepared, capability: prepared.allocation ? capability : null, owner, feeBps: null };
+      } else next = await requestSwapQuote({ asset, amount, address: owner, signal: controller.signal });
       if (quoting !== controller) return;
       quote = next;
       swapStage = 'review';
       receive.textContent = formatSwapUnits(next.received, 8);
       element('wallet-swap-minimum').textContent = formatSwapUnits(next.minimum, 8) + ' WBTC';
       element('wallet-swap-fees-row').hidden = next.fees === null;
+      element('wallet-swap-fees-label').textContent = live ? 'Estimated network fee' : 'Network fees and account rent';
       if (next.fees !== null) element('wallet-swap-fees').textContent = formatSwapUnits(next.fees, 9) + ' SOL';
+      element('wallet-swap-rent-row').hidden = !live || !next.rent;
+      if (next.rent) element('wallet-swap-rent').textContent = formatSwapUnits(next.rent, 9) + ' SOL';
       element('wallet-swap-rate-row').hidden = next.feeBps === null;
       if (next.feeBps !== null) element('wallet-swap-rate').textContent = formatSwapUnits(next.feeBps, 2) + '%';
+      element('wallet-swap-allocation-row').hidden = !live || kind === 'allocate' || !next.allocation;
+      if (live && next.allocation) element('wallet-swap-allocation').textContent = `${formatSwapUnits(next.allocation, 8)} WBTC`;
       element('wallet-quote-details').hidden = false;
       quoteTimer = setTimeout(() => {
         if (swapStage === 'review') clearQuote('Quote expired. Get a fresh price.');
       }, next.expires - Date.now());
     } catch (error) {
       if (quoting !== controller) return;
-      showSwapStatus(controller.signal.aborted ? 'Quote timed out. Try again.' : (error instanceof TypeError ? 'Unable to reach Jupiter. Try again.' : error.message));
+      showSwapStatus(controller.signal.aborted ? 'Quote timed out. Try again.' : (error instanceof TypeError ? 'Unable to get a quote. Try again.' : error.message));
     } finally {
       clearTimeout(timeout);
       if (quoting === controller) quoting = undefined;
@@ -306,6 +385,186 @@ function showTransaction(signature) {
   if (!signature) return;
   transactionLink.href = `https://explorer.solana.com/tx/${signature}`;
   transactionLink.hidden = false;
+}
+
+function fundsExpired(funds) {
+  return /^\d{1,20}$/.test(funds?.expiry) && /^\d{1,20}$/.test(funds?.slot) && BigInt(funds.slot) > BigInt(funds.expiry);
+}
+
+async function refreshFunds(sessionToken, sessionEpoch) {
+  const owner = account?.address;
+  if (!live || !owner) return false;
+  fundsReading?.abort();
+  const controller = new AbortController();
+  fundsReading = controller;
+  const note = element('wallet-funds-note');
+  try {
+    const funds = await liveStatus(owner, controller.signal);
+    if (controller.signal.aborted || account?.address !== owner) return false;
+    accountFunds = funds;
+    element('wallet-funds-free').textContent = formatSwapUnits(funds.free, 8);
+    element('wallet-funds-stake').textContent = formatSwapUnits(funds.stake, 8);
+    const epoch = String(funds.epoch);
+    if (sessionToken && funds.stake > 0n && /^\d{1,20}$/.test(epoch) && (sessionEpoch == null || epoch === String(sessionEpoch))) {
+      keepSession(owner, { token: sessionToken, epoch });
+    }
+    const saved = rememberedSession(owner);
+    const active = getLiveSession();
+    if (saved && saved.epoch === epoch && funds.stake > 0n && (active?.token !== saved.token || active.epoch !== epoch)) {
+      setLiveSession({ ...saved, owner });
+    } else if (active?.owner === owner && (active.epoch !== epoch || !funds.stake)) {
+      setLiveSession(null);
+    }
+    note.textContent = transfer ? 'A transfer is awaiting confirmation.' : funds.stake && !saved
+      ? 'Open the browser that enabled this allocation, or recover it after expiry.' : '';
+    return !sessionToken || saved?.token === sessionToken;
+  } catch {
+    if (controller.signal.aborted || account?.address !== owner) return false;
+    accountFunds = undefined;
+    element('wallet-funds-free').textContent = 'Unavailable';
+    element('wallet-funds-stake').textContent = 'Unavailable';
+    note.textContent = 'Couldn’t read your SatMiner balance. Refresh to try again.';
+    return false;
+  } finally {
+    if (fundsReading === controller) {
+      fundsReading = undefined;
+      note.hidden = !note.textContent;
+      renderView();
+    }
+  }
+}
+
+function configureTransfer(kind) {
+  transferKind = kind;
+  const labels = { deposit: 'You pay', withdraw: 'You withdraw', allocate: 'Allocate from SatMiner', refund: 'Expired allocation' };
+  const details = {
+    deposit: 'SOL and USDC convert in the same Solana transaction. Temporary account funding returns after the deposit.',
+    withdraw: `Destination ${account ? shortAddress(account.address) : 'your connected wallet'}.`,
+    allocate: 'Sets aside WBTC for rounds until you finish the session or it expires.',
+    refund: 'Returns the expired allocation to your withdrawable SatMiner balance.',
+  };
+  element('wallet-swap-pay-label').textContent = labels[kind];
+  element('wallet-swap-minimum-label').textContent = kind === 'deposit' ? 'Minimum credited' : 'Minimum received';
+  element('wallet-swap-footnote').textContent = details[kind];
+  assetInput.value = kind === 'deposit' ? 'SOL' : 'WBTC';
+  amountInput.value = kind === 'refund' && accountFunds?.stake ? formatSwapUnits(accountFunds.stake, 8) : '';
+  form.querySelector('.wallet-pair').dataset.asset = assetInput.value;
+  clearQuote();
+}
+
+function showTransfer(kind = transferKind) {
+  if (!transfer && !['signing', 'submitting'].includes(swapStage) && (view !== 'swap' || transferKind !== kind)) configureTransfer(kind);
+  view = 'swap';
+  if (transfer) setTransferPending(transfer);
+  renderView();
+  scheduleQuote();
+}
+
+function setTransferPending(item) {
+  if (transferLabels[item.kind] && transferKind !== item.kind) configureTransfer(item.kind);
+  if (item.asset && item.amount) {
+    assetInput.value = item.asset;
+    amountInput.value = formatSwapUnits(item.amount, assetDecimals());
+    form.querySelector('.wallet-pair').dataset.asset = item.asset;
+  }
+  swapStage = 'submitting';
+  showTransaction(item.signature);
+  showSwapStatus('Waiting for Solana finality. You can close this panel and return to it later.', 'info');
+  renderView();
+}
+
+async function reconcileTransfer(initial, submitted = false) {
+  const item = transfer;
+  if (!item || transferReading) return;
+  transferReading = item;
+  clearTimeout(transferTimer);
+  try {
+    let result = initial ?? await readTransfer(item);
+    if (!submitted && result.state === 'prepared' && item.signed && Date.now() < item.expires) result = await submitTransfer(item, item.signed);
+    if (transfer !== item) return;
+    if (result.signature) item.signature = result.signature;
+    if (result.state !== 'prepared') delete item.signed;
+    if ((['pending', 'prepared', 'queued'].includes(result.state) && !(result.state === 'prepared' && Date.now() >= item.expires))
+        || (item.kind === 'settlement' && result.state === 'failed')) {
+      keepTransfer(item.owner, item);
+      setTransferPending(item);
+      return;
+    }
+    const credited = result.credited === null || result.credited === undefined ? null : liveUnits(result.credited);
+    const completed = result.state === 'finalized';
+    if (completed && item.token && !await refreshFunds(item.token, result.epoch)) return;
+    if (transfer !== item) return;
+    keepTransfer(item.owner, null);
+    transfer = undefined;
+    if (completed) {
+      swapStage = 'done';
+      if (credited !== null) receive.textContent = formatSwapUnits(credited, 8);
+      const message = { deposit: 'Deposit finalized.', withdraw: 'WBTC sent to your wallet.', allocate: 'Round allocation ready.', refund: 'WBTC returned to your withdrawable balance.', settlement: 'Round balance settled.' }[item.kind];
+      showSwapStatus(message, 'success');
+      if (view === 'wallet') showStatus(message);
+      if (item.kind === 'settlement') window.dispatchEvent(new Event('satminer:settlement-complete'));
+      void refreshFunds();
+      void refreshWalletBalances({ force: true });
+    } else {
+      clearQuote(['prepared', 'expired'].includes(result.state) ? 'Transfer expired. Get a fresh quote.' : 'The transfer failed on Solana. Get a fresh quote to retry.');
+      if (view === 'wallet') showStatus(swapStatus.textContent);
+    }
+    showTransaction(item.signature);
+  } catch (error) {
+    if (transfer === item && error.status === 404 && item.expires && Date.now() >= item.expires) {
+      keepTransfer(item.owner, null);
+      transfer = undefined;
+      clearQuote('Quote expired. Check the displayed transaction before trying again.');
+      showTransaction(item.signature);
+    } else if (transfer === item) setTransferPending(item);
+  } finally {
+    if (transferReading === item) transferReading = undefined;
+    if (transfer === item) transferTimer = setTimeout(() => void reconcileTransfer(), 2200);
+    if (!transfer && waitingSettlement && waitingSettlement.owner === account?.address) {
+      const queued = waitingSettlement;
+      waitingSettlement = undefined;
+      trackSettlement(queued);
+    }
+    renderView();
+  }
+}
+
+async function approveTransfer() {
+  const reviewed = quote;
+  const signer = account;
+  const signerVersion = version;
+  const dialogVersion = dialogOpen;
+  if (!reviewed || !signer || reviewed.owner !== signer.address || Date.now() >= reviewed.expires) {
+    clearQuote('Quote expired. Get a fresh quote.');
+    return;
+  }
+  swapStage = 'signing';
+  renderView();
+  showSwapStatus('Check the amounts in your wallet before approving.', 'info');
+  let signed;
+  try {
+    signed = await signWalletTransaction(reviewed, wallet.features['solana:signTransaction'], signer);
+  } catch (error) {
+    if (version === signerVersion) clearQuote(error?.code === 4001 || /reject|denied|cancel/i.test(error?.message)
+      ? 'Approval cancelled.' : 'Your wallet couldn’t sign the transfer. Get a fresh quote.');
+    return;
+  }
+  if (version !== signerVersion || account !== signer || dialogOpen !== dialogVersion || view !== 'swap' || !dialog.open
+      || Date.now() >= reviewed.expires) {
+    if (version === signerVersion) clearQuote('Approval expired. Get a fresh quote.');
+    return;
+  }
+  const item = { id: reviewed.id, owner: signer.address, kind: reviewed.kind, asset: assetInput.value, expires: reviewed.expires,
+    amount: parseSwapAmount(amountInput.value, assetDecimals()), token: reviewed.capability?.token,
+    signed: btoa(String.fromCharCode(...signed)), signature: swapSignature(signed) || undefined };
+  transfer = item;
+  keepTransfer(item.owner, item);
+  setTransferPending(item);
+  transferReading = item;
+  let initial;
+  try { initial = await submitTransfer(item, item.signed); } catch { /* The first submit may have succeeded. Reconcile by ID. */ }
+  if (transferReading === item) transferReading = undefined;
+  if (transfer === item) void reconcileTransfer(initial, true);
 }
 
 async function approveSwap() {
@@ -381,7 +640,7 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   if (submit.disabled) return;
   if (swapStage === 'done' || swapStage === 'unknown') { dialog.close(); return; }
-  if (swapStage === 'review') { void approveSwap(); return; }
+  if (swapStage === 'review') { void (live ? approveTransfer() : approveSwap()); return; }
   if (!account) {
     resumeSwap = true;
     if (wallets.length === 1) {
@@ -394,7 +653,7 @@ form.addEventListener('submit', (event) => {
     return;
   }
   try {
-    parseSwapAmount(amountInput.value, SWAP_ASSETS[assetInput.value].decimals);
+    parseSwapAmount(amountInput.value, assetDecimals());
     scheduleQuote(0);
   } catch (error) {
     showSwapStatus(error.message);
@@ -414,14 +673,18 @@ observeSolanaWallets((providers) => {
 trigger.hidden = false;
 swapTrigger.hidden = false;
 function openDialog(initialView, source) {
+  if (dialog.open) return;
+  if (live && !depositsOpen() && !transfer) initialView = 'wallet';
   dialogOpen++;
   dialogTrigger = source;
+  if (live && initialView === 'swap' && !transfer && !['signing', 'submitting'].includes(swapStage)) configureTransfer('deposit');
   view = initialView;
   renderWallets();
   renderView();
   dialog.showModal();
   void refreshWalletBalances();
-  if (initialView === 'swap') openSwap();
+  if (live && !transferReading) void refreshFunds();
+  if (initialView === 'swap') { if (live) showTransfer(); else openSwap(); }
 }
 trigger.addEventListener('click', () => openDialog('wallet', trigger));
 swapTrigger.addEventListener('click', () => openDialog('swap', swapTrigger));
@@ -439,7 +702,47 @@ dialog.addEventListener('close', () => {
   }
   dialogTrigger.focus();
 });
-setInterval(() => { if (dialog.open && !document.hidden) void refreshWalletBalances(); }, 15_000);
+for (const kind of ['withdraw', 'allocate', 'refund']) {
+  element(`wallet-${kind}`).addEventListener('click', () => showTransfer(kind));
+}
+element('wallet-stats-refresh').addEventListener('click', () => { if (!transferReading) void refreshFunds(); });
+window.addEventListener('satminer:open-wallet', (event) => openDialog(event.detail === 'deposit' ? 'swap' : 'wallet', trigger));
+function trackSettlement(item) {
+  if (transfer?.id === item.id) return;
+  if (transfer) { waitingSettlement = item; return; }
+  transfer = item;
+  keepTransfer(item.owner, transfer);
+  void reconcileTransfer();
+}
+window.addEventListener('satminer:settlement', (event) => {
+  const item = event.detail;
+  if (!live || !account || !item?.id) return;
+  trackSettlement({ owner: account.address, kind: 'settlement', id: item.id, signature: item.signature });
+});
+setInterval(() => {
+  if (!document.hidden && dialog.open) {
+    void refreshWalletBalances();
+    if (!transferReading) void refreshFunds();
+  }
+}, 15_000);
+
+void liveReady().then((ready) => {
+  if (!ready) return;
+  live = true;
+  const option = document.createElement('option');
+  option.value = option.textContent = 'WBTC';
+  assetInput.append(option);
+  swapTrigger.textContent = 'Deposit';
+  element('wallet-footnote').textContent = 'SatMiner funds are held in the verified Solana vault.';
+  configureTransfer('deposit');
+  if (account) {
+    transfer = rememberedTransfer(account.address);
+    if (transfer) void reconcileTransfer();
+    else void refreshFunds();
+  }
+  renderView();
+  scheduleQuote();
+});
 element('wallet-disconnect').addEventListener('click', async () => {
   const disconnect = wallet?.features['standard:disconnect'];
   clearAccount();

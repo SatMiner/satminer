@@ -1,6 +1,7 @@
 **
 !Dockerfile
 !package.json
+!package-lock.json
 !deployment.json
 !server.mjs
 !app/
