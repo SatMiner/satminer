@@ -56,7 +56,7 @@
         <h2 id="evidence-title">What can you check?</h2>
         <section>
           <h3>Layer result</h3>
-          <p>SHA-256 combines the practice domain, the recorded 32-byte input, the round ID and the layer number. The digest determines whether the layer survives.</p>
+          <p>The verifier hashes a fixed SatMiner practice label, the recorded 32-byte input, the round ID and the layer number using SHA-256. It uses the digest to check whether that layer survives.</p>
         </section>
         <section>
           <h3>Return in WBTC</h3>
