@@ -1,13 +1,15 @@
 import { assertU64 } from '../lib/amounts.mjs';
-import { assertPublicKey, MAINNET_GENESIS_HASH, SPL_TOKEN_PROGRAM_ID, WBTC_DECIMALS, WBTC_MINT } from '../lib/wbtc.mjs';
+import { MAINNET_GENESIS_HASH, SPL_TOKEN_PROGRAM_ID, WBTC_DECIMALS, WBTC_MINT } from '../lib/wbtc.mjs';
 
 const program = 'D3gbRA7o1r6z6HxzCwd6JEJGu3naXNAqCNA5kbjnL7Ai';
 const receiver = 'kFv16kmB9LKrLtQC7hC5qdBXMebqH5JLjugVrz7ED1k';
 const config = '3mQtfEsyjQoTq3xo6RaVbTpVdust6sgRh43a8TsW9tq5';
 const vault = 'Hwsqv1f6Sw3qQPnePUdcX1wMxa38hSTQgkqFHQ6tCnb1';
 const admin = 'FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff';
-const pump = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P';
-const pumpSwap = 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA';
+const dbc = 'dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN';
+const pool = '6q9vbKuAMxq2iFVzXLX68gVdyvxeGS545sW5R3Js9Y5e';
+const poolConfig = '5rUASySW9S2ZYuK9ytNTSKNzexKQLBQHiTW2oK4YW252';
+const accounts = [receiver, config, vault, WBTC_MINT, pool, poolConfig];
 const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const system = '11111111111111111111111111111111';
 const target = 1_000_000n;
@@ -29,20 +31,6 @@ function requireValid(condition) {
   if (!condition) throw new Error('Launch funding could not be verified.');
 }
 
-// Only a trusted deployment can pin the mint and its verified Pump accounts.
-// Never accept a route from the browser or fall back to a previous launch.
-function fundingRoute(raw) {
-  const { mint, curve, poolAuthority, pool, sharing } = JSON.parse(raw);
-  const keys = [mint, curve, poolAuthority, pool, sharing];
-  const pinned = [receiver, config, vault, WBTC_MINT, admin, program, pump, pumpSwap, system, SPL_TOKEN_PROGRAM_ID];
-  requireValid(new Set(keys).size === keys.length);
-  for (const key of keys) requireValid(!pinned.includes(assertPublicKey(key)));
-  return {
-    accounts: [receiver, config, vault, WBTC_MINT, curve, pool, sharing],
-    satMintBytes: keyBytes(mint), poolAuthorityBytes: keyBytes(poolAuthority),
-  };
-}
-
 function accountBytes(account, owner, ...lengths) {
   requireValid(account?.owner === owner && account.executable === false
     && Array.isArray(account.data) && account.data.length === 2 && account.data[1] === 'base64'
@@ -60,28 +48,36 @@ function tokenBalance(account, authority, isVault = false) {
   return data.readBigUInt64LE(64);
 }
 
-function unclaimedFees(curveAccount, poolAccount, sharingAccount, { satMintBytes, poolAuthorityBytes }) {
-  // Already-swept balances in creator-wide Pump accounts cannot be attributed to SAT.
-  requireValid(sharingAccount === null);
-  const state = accountBytes(curveAccount, pump, 206);
-  requireValid(state.subarray(0, 8).toString('hex') === '17b7f83760d8ac60'
-    && [0, 1].includes(state[48]) && state.subarray(49, 81).equals(adminBytes)
-    && state.subarray(83, 115).equals(mintBytes) && state[81] === 0 && state[82] === 0 && state[124] === 0);
-  const curveFees = state.readBigUInt64LE(125);
-  if (poolAccount === null) return curveFees;
-  const amm = accountBytes(poolAccount, pumpSwap, 287, 300);
-  requireValid(state[48] === 1 && amm.subarray(0, 8).toString('hex') === 'f19a6d0411b16dbc'
-    && amm.readUInt16LE(9) === 0 && amm.subarray(11, 43).equals(poolAuthorityBytes)
-    && amm.subarray(43, 75).equals(satMintBytes) && amm.subarray(75, 107).equals(mintBytes)
-    && amm.subarray(211, 243).equals(adminBytes) && amm[243] === 0 && amm[244] === 0 && amm[270] === 0);
-  return assertU64(curveFees + amm.readBigUInt64LE(279));
+// This pool's creator is separate from the vault admin. Never count these
+// outstanding fees as treasury funds or carry a DBC balance across migration.
+function poolCreatorFees(poolAccount, settingsAccount) {
+  if (!poolAccount || !settingsAccount) return null;
+  let state, settings;
+  try {
+    state = accountBytes(poolAccount, dbc, 424);
+    settings = accountBytes(settingsAccount, dbc, 1048);
+  } catch {
+    // A missing or upgraded DBC account must not hide a verified vault balance.
+    return null;
+  }
+  if (state.subarray(0, 8).toString('hex') !== 'd5e005d16245775c'
+    || !state.subarray(72, 104).equals(keyBytes(poolConfig))
+    || !state.subarray(104, 136).equals(keyBytes('BHmQL25aX2HhY2o6zrdJAVomzfkPGH9TAzpYSW1hoWVo'))
+    || !state.subarray(136, 168).equals(keyBytes('J64uz9kaYJc2RpN2JSKwUTx9EysrLPGwouqAGPtRbnyF'))
+    || state[305] !== 0 || state[308] !== 0
+    || settings.subarray(0, 8).toString('hex') !== '1a6c0e7b74e6812b'
+    || !settings.subarray(8, 40).equals(mintBytes)
+    || !settings.subarray(40, 72).equals(keyBytes('CwvyvNt9DrvcVjtaPCmkdhsquoNshxFRta7HyzJxSVEw'))
+    || settings[232] !== 0 || settings[233] !== 1 || settings[235] !== 6
+    || settings[237] !== 0 || settings[238] !== 0 || settings[245] !== 75) return null;
+  return state.readBigUInt64LE(360).toString();
 }
 
-function decodeSnapshot(result, route) {
+function decodeSnapshot(result) {
   const slot = result?.context?.slot;
   requireValid(Number.isSafeInteger(slot) && slot > 0 && Array.isArray(result?.value)
-    && result.value.length === route.accounts.length);
-  const [source, configAccount, vaultAccount, mintAccount, curveAccount, poolAccount, sharingAccount] = result.value;
+    && result.value.length === accounts.length);
+  const [source, configAccount, vaultAccount, mintAccount, poolAccount, settingsAccount] = result.value;
   const mint = accountBytes(mintAccount, SPL_TOKEN_PROGRAM_ID, 82);
   requireValid(mint[44] === WBTC_DECIMALS && mint[45] === 1 && mint.readUInt32LE(46) === 0);
 
@@ -97,13 +93,14 @@ function decodeSnapshot(result, route) {
   const accounted = state.readBigUInt64LE(105);
   const backing = tokenBalance(vaultAccount, configBytes, true);
   requireValid(reserve <= accounted && accounted <= backing);
-  const unclaimed = unclaimedFees(curveAccount, poolAccount, sharingAccount, route);
   return {
     available: true, slot,
     feeReceiverAtoms: feeReceiver.toString(),
     reserveAtoms: reserve.toString(),
-    unclaimedFeeAtoms: unclaimed.toString(),
-    progressAtoms: assertU64(feeReceiver + reserve + unclaimed).toString(),
+    venue: 'meteora-dbc',
+    poolCreatorFeeAtoms: poolCreatorFees(poolAccount, settingsAccount),
+    unclaimedFeeAtoms: '0',
+    progressAtoms: assertU64(feeReceiver + reserve).toString(),
     targetAtoms: target.toString(),
   };
 }
@@ -132,7 +129,7 @@ async function readJson(response) {
 /** Observe exact Portal WBTC balances at one finalized slot without signing or submitting transactions. */
 export function createLaunchFundingReader({
   rpcUrl = process.env.SATMINER_WALLET_RPC_URL || 'https://solana-rpc.publicnode.com',
-  launchRoute = process.env.SATMINER_LAUNCH_ROUTE,
+  launchRoute = 'meteora-dbc',
   fetchImpl = fetch,
   now = Date.now,
   ttlMs = 30_000,
@@ -150,7 +147,7 @@ export function createLaunchFundingReader({
     const pending = Object.freeze({ available: false, reason: 'mint-unconfigured' });
     return async () => pending;
   }
-  const route = fundingRoute(launchRoute);
+  requireValid(launchRoute === 'meteora-dbc');
   let cached;
   let cachedAt;
   let inflight;
@@ -177,10 +174,10 @@ export function createLaunchFundingReader({
     try {
       const [genesis, snapshot] = await Promise.race([deadline, Promise.all([
         rpc('getGenesisHash', [], 1, controller.signal),
-        rpc('getMultipleAccounts', [route.accounts, { commitment: 'finalized', encoding: 'base64' }], 2, controller.signal),
+        rpc('getMultipleAccounts', [accounts, { commitment: 'finalized', encoding: 'base64' }], 2, controller.signal),
       ])]);
       requireValid(genesis === MAINNET_GENESIS_HASH);
-      return Object.freeze({ ...decodeSnapshot(snapshot, route), observedAt: new Date(now()).toISOString() });
+      return Object.freeze({ ...decodeSnapshot(snapshot), observedAt: new Date(now()).toISOString() });
     } finally {
       clearTimeout(timer);
       controller.abort();
