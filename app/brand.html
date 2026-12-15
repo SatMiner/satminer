@@ -3,38 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111416">
+  <meta name="theme-color" content="#0b0d10">
   <meta name="description" content="Download the SatMiner social banner, logos and color palette.">
   <title>SatMiner: Brand kit</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/brand.css">
+  <script type="module" src="/js/site.mjs"></script>
   <script type="module" src="/js/brand.mjs"></script>
 </head>
 <body class="brand-page">
   <a class="skip" href="#main">Skip to content</a>
-  <header class="brand-header">
-    <div class="container brand-header-inner">
-      <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="22" height="28">SatMiner<span>.</span></a>
-      <a class="brand-home" href="/"><span aria-hidden="true">←</span> Overview</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="24" height="30">SatMiner<span>.</span></a>
+      <nav id="site-navigation" aria-label="Main navigation">
+        <a href="/#protocol">How it works</a><a href="/#bitcoin-field">Bitcoin network</a><a href="/verify">Verify</a><a href="https://github.com/SatMiner/satminer"><img src="/assets/github.svg" width="18" height="18" alt="">GitHub</a>
+      </nav>
+      <div class="header-actions">
+        <a class="button button-outline" href="/mine">Open console <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="site-navigation"><span></span><span></span></button>
+      </div>
     </div>
   </header>
-  <main id="main" class="container">
+  <main id="main" class="container brand-main">
+    <svg class="sr-only" aria-hidden="true"><defs><path id="download-icon" d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></defs></svg>
     <div class="brand-intro">
       <h1>Brand kit</h1>
-      <p>Social banner, logo files and color palette.</p>
+      <nav class="brand-index" aria-label="Brand assets">
+        <a href="#banner">Banner</a><a href="#logos">Logos</a><a href="#colors">Colors</a><a href="#type">Type</a>
+      </nav>
     </div>
 
     <section id="banner" class="brand-section banner-section" aria-labelledby="banner-title">
       <figure class="brand-banner">
         <a class="banner-preview" href="/assets/brand/satminer-social-banner.png" target="_blank" rel="noopener" aria-label="Open the 1500 by 500 pixel SatMiner banner at full size">
           <img src="/assets/brand/satminer-social-banner.png" width="1500" height="500" alt="SatMiner. Chase sats on Solana. An orange-collared steel drill cuts into basalt." fetchpriority="high">
+          <span class="brand-enlarge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-7 7m-3 9H4v-6m0 6 7-7"/></svg></span>
         </a>
         <figcaption>
           <div><h2 id="banner-title">Social banner</h2><p>1500 × 500 px</p></div>
           <div class="banner-downloads">
-            <a class="button button-outline brand-download" href="/assets/brand/satminer-social-banner.svg" download aria-label="Download banner as SVG">SVG <span aria-hidden="true">↓</span></a>
-            <a class="button button-primary brand-download" href="/assets/brand/satminer-social-banner.png" download>Download PNG <span aria-hidden="true">↓</span></a>
+            <a class="button button-outline brand-download" href="/assets/brand/satminer-social-banner.svg" download aria-label="Download banner as SVG">SVG <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
+            <a class="button button-primary brand-download" href="/assets/brand/satminer-social-banner.png" download aria-label="Download banner as PNG">PNG <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
           </div>
         </figcaption>
       </figure>
@@ -43,56 +54,65 @@
     <section id="logos" class="brand-section" aria-labelledby="logos-title">
       <header class="brand-section-heading">
         <h2 id="logos-title">Logos</h2>
-        <p>Use the full logo where space allows and the mark for avatars or icons. Leave at least a quarter of the mark’s height clear on all sides.</p>
+        <p>Pick the background for your logo. Use the mark for avatars and leave a quarter of its height clear on all sides.</p>
       </header>
-      <div class="logo-grid">
-        <article class="logo-plate">
-          <div class="logo-proof proof-dark"><img class="lockup" src="/assets/brand/satminer-lockup-dark.svg" alt="Orange mark and ivory SatMiner lettering" width="414" height="108" loading="lazy"></div>
-          <div class="logo-caption">
-            <div><h3>Full logo</h3><p>Dark backgrounds</p><p class="logo-size">3312 × 864 px PNG</p></div>
-            <div class="file-actions">
-              <a href="/assets/brand/satminer-lockup-dark.svg" download aria-label="Download full logo for dark backgrounds as SVG">SVG <span aria-hidden="true">↓</span></a>
-              <a href="/assets/brand/satminer-lockup-dark.png" download aria-label="Download full logo for dark backgrounds as PNG">PNG <span aria-hidden="true">↓</span></a>
+      <fieldset class="logo-picker">
+        <legend class="sr-only">Choose a background to preview and download the matching logos</legend>
+        <div class="proof-control">
+          <input type="radio" name="logo-theme" value="dark" id="logo-dark" checked>
+          <label for="logo-dark">Dark</label>
+          <input type="radio" name="logo-theme" value="light" id="logo-light">
+          <label for="logo-light">Light</label>
+        </div>
+        <div class="logo-grid">
+          <article class="logo-plate logo-dark">
+            <div class="logo-proof proof-dark"><img class="lockup" src="/assets/brand/satminer-lockup-dark.svg" alt="Orange mark and ivory SatMiner lettering" width="414" height="108" loading="lazy"></div>
+            <div class="logo-caption">
+              <div><h3>Full logo</h3><p>Dark background</p><p class="logo-size">3312 × 864 px PNG</p></div>
+              <div class="file-actions">
+                <a href="/assets/brand/satminer-lockup-dark.svg" download aria-label="Download full logo for dark backgrounds as SVG">SVG <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
+                <a href="/assets/brand/satminer-lockup-dark.png" download aria-label="Download full logo for dark backgrounds as PNG">PNG <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
+              </div>
             </div>
-          </div>
-        </article>
-        <article class="logo-plate">
-          <div class="logo-proof proof-dark"><img class="symbol" src="/assets/brand/satminer-mark-dark.svg" alt="Orange SatMiner mark" width="128" height="128" loading="lazy"></div>
-          <div class="logo-caption">
-            <div><h3>Mark</h3><p>Dark backgrounds</p><p class="logo-size">1024 × 1024 px PNG</p></div>
-            <div class="file-actions">
-              <a href="/assets/brand/satminer-mark-dark.svg" download aria-label="Download mark for dark backgrounds as SVG">SVG <span aria-hidden="true">↓</span></a>
-              <a href="/assets/brand/satminer-mark-dark.png" download aria-label="Download mark for dark backgrounds as PNG">PNG <span aria-hidden="true">↓</span></a>
+          </article>
+          <article class="logo-plate logo-dark">
+            <div class="logo-proof proof-dark"><img class="symbol" src="/assets/brand/satminer-mark-dark.svg" alt="Orange SatMiner mark" width="128" height="128" loading="lazy"></div>
+            <div class="logo-caption">
+              <div><h3>Mark</h3><p>Dark background</p><p class="logo-size">1024 × 1024 px PNG</p></div>
+              <div class="file-actions">
+                <a href="/assets/brand/satminer-mark-dark.svg" download aria-label="Download mark for dark backgrounds as SVG">SVG <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
+                <a href="/assets/brand/satminer-mark-dark.png" download aria-label="Download mark for dark backgrounds as PNG">PNG <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
+              </div>
             </div>
-          </div>
-        </article>
-        <article class="logo-plate">
-          <div class="logo-proof proof-light"><img class="lockup" src="/assets/brand/satminer-lockup-light.svg" alt="Copper mark and charcoal SatMiner lettering" width="414" height="108" loading="lazy"></div>
-          <div class="logo-caption">
-            <div><h3>Full logo</h3><p>Light backgrounds</p><p class="logo-size">3312 × 864 px PNG</p></div>
-            <div class="file-actions">
-              <a href="/assets/brand/satminer-lockup-light.svg" download aria-label="Download full logo for light backgrounds as SVG">SVG <span aria-hidden="true">↓</span></a>
-              <a href="/assets/brand/satminer-lockup-light.png" download aria-label="Download full logo for light backgrounds as PNG">PNG <span aria-hidden="true">↓</span></a>
+          </article>
+          <article class="logo-plate logo-light">
+            <div class="logo-proof proof-light"><img class="lockup" src="/assets/brand/satminer-lockup-light.svg" alt="Copper mark and charcoal SatMiner lettering" width="414" height="108" loading="lazy"></div>
+            <div class="logo-caption">
+              <div><h3>Full logo</h3><p>Light background</p><p class="logo-size">3312 × 864 px PNG</p></div>
+              <div class="file-actions">
+                <a href="/assets/brand/satminer-lockup-light.svg" download aria-label="Download full logo for light backgrounds as SVG">SVG <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
+                <a href="/assets/brand/satminer-lockup-light.png" download aria-label="Download full logo for light backgrounds as PNG">PNG <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
+              </div>
             </div>
-          </div>
-        </article>
-        <article class="logo-plate">
-          <div class="logo-proof proof-light"><img class="symbol" src="/assets/brand/satminer-mark-light.svg" alt="Copper SatMiner mark" width="128" height="128" loading="lazy"></div>
-          <div class="logo-caption">
-            <div><h3>Mark</h3><p>Light backgrounds</p><p class="logo-size">1024 × 1024 px PNG</p></div>
-            <div class="file-actions">
-              <a href="/assets/brand/satminer-mark-light.svg" download aria-label="Download mark for light backgrounds as SVG">SVG <span aria-hidden="true">↓</span></a>
-              <a href="/assets/brand/satminer-mark-light.png" download aria-label="Download mark for light backgrounds as PNG">PNG <span aria-hidden="true">↓</span></a>
+          </article>
+          <article class="logo-plate logo-light">
+            <div class="logo-proof proof-light"><img class="symbol" src="/assets/brand/satminer-mark-light.svg" alt="Copper SatMiner mark" width="128" height="128" loading="lazy"></div>
+            <div class="logo-caption">
+              <div><h3>Mark</h3><p>Light background</p><p class="logo-size">1024 × 1024 px PNG</p></div>
+              <div class="file-actions">
+                <a href="/assets/brand/satminer-mark-light.svg" download aria-label="Download mark for light backgrounds as SVG">SVG <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
+                <a href="/assets/brand/satminer-mark-light.png" download aria-label="Download mark for light backgrounds as PNG">PNG <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
+              </div>
             </div>
-          </div>
-        </article>
-      </div>
+          </article>
+        </div>
+      </fieldset>
     </section>
 
     <section id="colors" class="brand-section" aria-labelledby="colors-title">
       <header class="brand-section-heading palette-heading">
-        <div><h2 id="colors-title">Colors</h2><p>Use Bit Orange for key actions and Chalk for text on Charcoal. Select a swatch to copy its hex value.</p></div>
-        <a class="button button-outline brand-download" href="/assets/brand/satminer-colors.css" download>Download CSS <span aria-hidden="true">↓</span></a>
+        <div><h2 id="colors-title">Colors</h2><p>Use Bit Orange for actions and Chalk for text on Charcoal. Select a color to copy its hex code.</p></div>
+        <a class="button button-outline brand-download" href="/assets/brand/satminer-colors.css" download>Download CSS <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download-icon"/></svg></a>
       </header>
       <div class="core-palette" role="group" aria-label="Core palette">
         <button class="swatch bit-orange ink-dark" type="button"><span>Bit Orange</span><code>#F7931A</code></button>
@@ -127,16 +147,17 @@
     <section id="type" class="brand-section type-section" aria-labelledby="type-title">
       <header class="brand-section-heading"><h2 id="type-title">Typography</h2></header>
       <dl class="type-grid">
-        <div><dt>Geist</dt><dd><span class="type-sample sample-display" aria-hidden="true">Aa</span> Semibold for headlines.</dd></div>
-        <div><dt>Geist</dt><dd><span class="type-sample sample-body" aria-hidden="true">Aa</span> For body text and controls.</dd></div>
-        <div><dt>Geist Mono</dt><dd><span class="type-sample sample-mono" aria-hidden="true">1.00×</span> For numbers and machine readouts.</dd></div>
+        <div><dt>Geist Semibold</dt><dd><span class="type-sample sample-display" aria-hidden="true">SatMiner.</span> Headlines</dd></div>
+        <div><dt>Geist Regular</dt><dd><span class="type-sample sample-body" aria-hidden="true">Extract</span> Body text and controls</dd></div>
+        <div><dt>Geist Mono</dt><dd><span class="type-sample sample-mono" aria-hidden="true">1.00×</span> Numbers and readouts</dd></div>
       </dl>
     </section>
   </main>
-  <footer class="brand-footer">
-    <div class="container brand-header-inner">
-      <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="19" height="24">SatMiner<span>.</span></a>
-      <a class="brand-home" href="/mine">Open console <span aria-hidden="true">↗</span></a>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="20" height="25">SatMiner<span>.</span></a>
+      <nav aria-label="Footer navigation"><a href="/verify">Verify</a><a href="https://github.com/SatMiner/satminer"><img src="/assets/github.svg" width="18" height="18" alt="">GitHub</a><a href="/#compare">Compare ORE</a><a href="/#questions">FAQ</a><a href="/brand" aria-current="page">Brand kit</a></nav>
+      <a class="button button-outline" href="/mine">Open console <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </div>
   </footer>
 </body>

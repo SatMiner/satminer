@@ -2,11 +2,7 @@
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: 4px;
-  padding: 3px;
-  border: 1px solid #343b3f;
-  border-radius: 10px;
-  background: #1c2124;
+  gap: 6px;
 }
 .wallet-open {
   display: inline-flex;
@@ -17,9 +13,9 @@
   min-height: 44px;
   min-width: 44px;
   padding: 0 10px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
   color: #e3e5e2;
   font: 600 13px/1 var(--sans);
 }
@@ -37,7 +33,8 @@
 .wallet-deposit {
   padding-inline: 15px;
   color: #221507;
-  background: #ffae4e;
+  border-color: transparent;
+  background: var(--orange);
   font-weight: 750;
 }
 .wallet-deposit:hover { color: #221507; background: #ffc071; }
@@ -50,10 +47,10 @@
 .deposit-launch-actions .wallet-primary { padding-inline: 16px; width: auto; }
 .deposit-launch-actions a { color: var(--cream); font-size: 13px; text-underline-offset: 3px; }
 .wallet-dialog {
-  --wallet-surface: #171b1e;
-  --wallet-field: #20262a;
-  --wallet-edge: #373e42;
-  --wallet-muted: #9da6a9;
+  --wallet-surface: var(--panel);
+  --wallet-field: #1d2228;
+  --wallet-edge: #363e48;
+  --wallet-muted: var(--muted);
   position: fixed;
   width: min(512px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
@@ -516,7 +513,7 @@
   padding: 8px 12px;
   border: 0;
   border-radius: 9px;
-  background: #eda556;
+  background: var(--orange);
   color: #25170b;
   font-weight: 710;
 }
@@ -536,27 +533,6 @@
   .wallet-deposit { padding-inline: 11px; }
   #wallet-toolbar-label { display: none; }
 }
-@media (max-width: 520px) {
-  .console-header:has(.funding-actions:not([hidden])) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
-    gap: 5px 8px;
-    padding-block: 6px;
-    min-height: 76px;
-  }
-  .console-header .brand { grid-area: 1 / 1 / 2 / 3; justify-self: start; }
-  .console-header .mode-status { grid-area: 2 / 1; justify-self: start; }
-  .console-header .funding-actions { grid-area: 1 / 3; justify-self: end; }
-  .console-header .mobile-details { grid-area: 2 / 3; justify-self: end; }
-  .console-header:has(.funding-actions:not([hidden])) .header-balance {
-    grid-area: 2 / 2;
-    min-width: 0;
-    align-items: flex-end;
-    margin: 0;
-  }
-}
-
 @media (max-width: 560px) {
   .wallet-dialog {
     inset: auto 0 0;
