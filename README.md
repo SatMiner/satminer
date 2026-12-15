@@ -5,6 +5,7 @@
 - [Open the console](https://satminer.io/mine)
 - [Verify a practice outcome](https://satminer.io/verify)
 - [Download the brand kit](https://satminer.io/brand)
+- [Follow @satminer on X](https://x.com/satminer)
 
 ## Run locally
 
