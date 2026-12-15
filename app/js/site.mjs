@@ -18,12 +18,25 @@ document.addEventListener('click', (event) => {
   if (toggle?.getAttribute('aria-expanded') === 'true' && !event.target.closest('.site-header')) setNavigation(false);
 });
 window.matchMedia('(min-width: 841px)').addEventListener('change', (event) => { if (event.matches) setNavigation(false); });
-document.querySelector('#copy-mint')?.addEventListener('click', async () => {
+
+function bindMintCopy(button, address, token) {
+  if (!button || !address) return;
+  button.hidden = false;
   const toast = document.querySelector('#toast');
-  try { await navigator.clipboard.writeText(WBTC_MINT); toast.textContent = 'Portal WBTC mint copied'; }
-  catch { toast.textContent = 'Copy the mint address shown below the button.'; }
-  toast.classList.add('visible'); clearTimeout(toastTimeout); toastTimeout = setTimeout(() => toast.classList.remove('visible'), 3000);
-});
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      toast.textContent = token + ' mint copied';
+    } catch {
+      toast.textContent = 'Select the ' + token + ' address and copy it manually.';
+    }
+    toast.classList.add('visible');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toast.classList.remove('visible'), 3000);
+  });
+}
+bindMintCopy(document.querySelector('#copy-mint'), WBTC_MINT, 'Portal WBTC');
+bindMintCopy(document.querySelector('#copy-sat-mint'), document.querySelector('#sat-address')?.textContent, 'SatMiner');
 
 function openLinkedAnswer() {
   const answer = document.getElementById(location.hash.slice(1));
