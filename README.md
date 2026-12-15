@@ -2,6 +2,10 @@
 
 [SatMiner](https://satminer.io) is a Bitcoin-themed mining protocol preview with two-position practice rounds. The homepage visualizes confirmed Bitcoin block hashes and shows recent unconfirmed transactions from the public mempool. Practice uses simulated WBTC.
 
+**SAT token mint on Solana**
+
+[`DseqSdinNRUEn2r1RAPunBCLYmY8FcMAZ1UQxA8ssat`](https://explorer.solana.com/address/DseqSdinNRUEn2r1RAPunBCLYmY8FcMAZ1UQxA8ssat)
+
 - [Open the console](https://satminer.io/mine)
 - [Verify a practice outcome](https://satminer.io/verify)
 - [Download the brand kit](https://satminer.io/brand)

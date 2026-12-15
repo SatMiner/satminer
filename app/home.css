@@ -16,6 +16,26 @@
 .hero-actions { display: flex; }
 .hero-actions .button { font-size: 16px; min-height: 56px; gap: 28px; }
 
+.sat-mint {
+  margin-top: 12px; display: flex; align-items: center; width: fit-content; max-width: 100%;
+  font-size: 12px; color: var(--muted);
+}
+.sat-mint span { white-space: nowrap; font-weight: 600; margin-right: 12px; }
+.sat-mint code { font: 12px/1.55 var(--mono); color: #d4d7db; user-select: all; overflow-wrap: anywhere; }
+.sat-mint button, .sat-mint a {
+  display: grid; place-items: center; flex: 0 0 44px; height: 44px;
+  padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit;
+}
+.sat-mint button[hidden] { display: none; }
+.sat-mint :is(button, a):hover { color: var(--accent); background: #ffffff09; }
+@media (max-width: 1150px) {
+  .sat-mint code { max-width: 22.1ch; }
+}
+@media (max-width: 345px) {
+  .sat-mint span { font-size: 11px; margin-right: 6px; }
+  .sat-mint code { font-size: 11px; }
+}
+
 .hero-art { position: absolute; inset: 0 0 0 max(29%, calc(50% - 333px)); }
 .hero-scene {
   position: absolute; inset: 0 max(-12%, calc(50vw - 986px)) 0 0; overflow: hidden;
