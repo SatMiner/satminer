@@ -25,6 +25,9 @@ function show(state, status, note, evidence) {
     write('verified-return', `${formatWbtc(evidence.paid)} WBTC`);
     write('verified-digest', evidence.digest);
   }
+  if (state !== 'ready' && matchMedia('(max-width: 820px)').matches) {
+    result.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
 }
 
 function getInput() {

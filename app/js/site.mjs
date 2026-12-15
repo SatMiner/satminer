@@ -17,7 +17,7 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('click', (event) => {
   if (toggle?.getAttribute('aria-expanded') === 'true' && !event.target.closest('.site-header')) setNavigation(false);
 });
-window.matchMedia('(min-width: 761px)').addEventListener('change', (event) => { if (event.matches) setNavigation(false); });
+window.matchMedia('(min-width: 841px)').addEventListener('change', (event) => { if (event.matches) setNavigation(false); });
 document.querySelector('#copy-mint')?.addEventListener('click', async () => {
   const toast = document.querySelector('#toast');
   try { await navigator.clipboard.writeText(WBTC_MINT); toast.textContent = 'Portal WBTC mint copied'; }
