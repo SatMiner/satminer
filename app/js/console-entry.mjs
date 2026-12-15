@@ -8,9 +8,31 @@ const mainnetPanel = $('mainnet-unavailable');
 const practiceLink = $('practice-mode-link');
 const mainnetLink = $('mainnet-mode-link');
 const scene = new MiningScene();
+const mintCopy = $('copy-mainnet-mint');
+const mintAddress = $('mainnet-mint');
+const copyResult = $('mainnet-copy-result');
+let copyReset;
+if (mintCopy && mintAddress && copyResult) {
+  mintCopy.hidden = false;
+  mintCopy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(mintAddress.textContent);
+      copyResult.textContent = 'SATMINER address copied';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(mintAddress);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      copyResult.textContent = 'Copy the selected SATMINER address manually.';
+    }
+    clearTimeout(copyReset);
+    copyReset = setTimeout(() => { copyResult.textContent = ''; }, 3000);
+  });
+}
 const copy = {
   checking: ['Checking Mainnet', 'Reading the Solana launch status.'],
-  blocked: ['Deposits closed', 'SATMINER trades on Meteora generate creator fees in WBTC. Mining opens after the vault reaches 0.01 WBTC and deposits, settlement and withdrawals pass verification.'],
+  blocked: ['Deposits closed', 'SATMINER trades on Meteora generate creator fees in WBTC. Public mining opens after deposits, settlement and withdrawals pass verification.'],
   offline: ['Mainnet unavailable', 'Launch status couldn’t be verified. We’ll check again automatically.'],
   paused: ['Deposits paused', 'New mainnet deposits are paused.'],
   ready: ['Mainnet ready', 'Check the launch details for access to funded rounds.'],
@@ -79,7 +101,7 @@ function setFunding(data) {
       percentLabel.hidden = false;
       percentLabel.textContent = `${progress.value.toLocaleString('en-GB', { maximumFractionDigits: 4 })}%`;
     }
-    $('mainnet-funded').textContent = `${formatWbtc(total)} WBTC`;
+    $('mainnet-funded').textContent = `${formatWbtc(bounded)} WBTC`;
     $('mainnet-target').textContent = `${formatWbtc(target)} WBTC`;
     $('mainnet-verified').textContent = `${formatWbtc(reserve)} WBTC`;
     $('mainnet-pending').textContent = `${formatWbtc(fees)} WBTC`;
@@ -89,7 +111,9 @@ function setFunding(data) {
       ? 'Unavailable' : `${formatWbtc(pendingPool ?? unclaimed)} WBTC`;
     observed.dateTime = date.toISOString();
     observed.textContent = `Checked ${date.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })} UTC`;
-    note.textContent = total >= target && reserve < target
+    note.textContent = reserve >= target
+      ? 'The initial reserve is funded. Remaining WBTC stays in the treasury wallet.'
+      : total >= target
       ? 'The vault still needs its 0.01 WBTC credit before launch.'
       : meteora ? 'Etchy collects fees from the pool. They count toward the target once they reach the treasury.' : '';
     note.hidden = !note.textContent;
