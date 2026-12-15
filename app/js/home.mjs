@@ -111,7 +111,7 @@ async function startRig() {
   const host = document.querySelector('.hero-scene');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const { MiningScene } = await import('./mining-scene.mjs');
-  const scene = new MiningScene({ canvas: $('rig'), host, centered: true });
+  const scene = new MiningScene({ canvas: $('rig'), host, centered: true, travel: 3.25 });
   if (host.dataset.renderer !== 'webgl') { scene.dispose(); return; }
   const tools = document.querySelector('.scene-tools');
   const toggle = $('rig-motion');
@@ -122,8 +122,36 @@ async function startRig() {
       original.set(part.material, part.material.wireframe);
     }
   });
+  const hero = host.closest('.hero');
   let paused = false;
+  let scrollFrame = 0;
+  function updateDepth() {
+    scrollFrame = 0;
+    if (paused || motion.matches || document.hidden || scene.disposed) return;
+    // Finish the stroke while the contact point is still on screen. On a short
+    // phone, wait until the rock surface has come into view before drilling.
+    const bounds = hero.getBoundingClientRect();
+    const start = Math.max(0, bounds.bottom + window.scrollY - window.innerHeight);
+    const distance = Math.max(host.clientHeight * .45, bounds.height * .55 - start);
+    const progress = Math.min(1, Math.max(0, (window.scrollY - start) / distance));
+    scene.carriage.position.y = -scene.travel * progress;
+  }
+  function trackDepth() {
+    if (!scrollFrame && !paused && !motion.matches && scene.intersecting) {
+      scrollFrame = requestAnimationFrame(updateDepth);
+    }
+  }
+  window.addEventListener('scroll', trackDepth, { passive: true });
+  window.addEventListener('resize', trackDepth);
+  window.addEventListener('pageshow', trackDepth);
+  document.addEventListener('visibilitychange', trackDepth);
+  const observer = window.IntersectionObserver && new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) updateDepth();
+  });
+  observer?.observe(host);
   function sync() {
+    if (motion.matches) scene.carriage.position.y = 0;
+    else if (!paused) trackDepth();
     scene.setState({ phase: 'active', multiplier: 3, depth: .18, paused: paused || motion.matches });
     toggle.hidden = motion.matches;
     toggle.classList.toggle('stopped', paused);
@@ -161,7 +189,17 @@ async function startRig() {
   host.addEventListener('pointerleave', () => aim(0));
   tools.hidden = false;
   sync();
-  window.addEventListener('pagehide', (event) => { if (!event.persisted) scene.dispose(); });
+  window.addEventListener('pagehide', (event) => {
+    if (event.persisted) return;
+    observer?.disconnect();
+    window.removeEventListener('scroll', trackDepth);
+    window.removeEventListener('resize', trackDepth);
+    window.removeEventListener('pageshow', trackDepth);
+    document.removeEventListener('visibilitychange', trackDepth);
+    cancelAnimationFrame(scrollFrame);
+    cancelAnimationFrame(frame);
+    scene.dispose();
+  });
 }
 // Keep the console poster if GPU acceleration is unavailable.
 if (!navigator.connection?.saveData) void startRig().catch(() => {});

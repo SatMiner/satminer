@@ -11,24 +11,11 @@
   pointer-events: none;
 }
 .hero-copy { position: relative; max-width: 56%; pointer-events: auto; }
-.availability {
-  margin: 0 0 28px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #d1d6d9;
-  display: inline-flex;
-  align-items: center;
-  gap: 11px;
-}
-.availability span { width: 7px; height: 7px; border-radius: 50%; background: #88e6b2; box-shadow: 0 0 0 5px #88e6b214; margin-left: 5px; }
 .hero h1 { font-weight: 625; font-size: clamp(72px, 7.5vw, 116px); letter-spacing: -.059em; line-height: .96; margin-left: -.05em; }
 .hero-intro { color: #bbc0c6; font-size: clamp(17px, 1.33vw, 21px); line-height: 1.52; letter-spacing: -.02em; max-width: min(415px, 38vw); text-wrap: pretty; margin: 26px 0 32px; }
-.hero-actions { display: flex; align-items: center; gap: 30px; }
+.hero-actions { display: flex; }
 .hero-actions .button { font-size: 16px; min-height: 56px; gap: 28px; }
-.hero-actions .plain-link { min-height: 44px; font-size: 15px; gap: 9px; }
-.hero-actions .plain-link svg { transition: transform .2s ease; }
-.hero-actions .plain-link:hover svg { transform: translateY(3px); }
-.hero-note { color: #9a9fa8; margin: 17px 0 0; font-size: 13px; }
+
 .hero-art { position: absolute; inset: 0 0 0 max(29%, calc(50% - 333px)); }
 .hero-scene {
   position: absolute; inset: 0 max(-12%, calc(50vw - 986px)) 0 0; overflow: hidden;
@@ -131,7 +118,6 @@
   .hero-intro { font-size: 16px; max-width: 325px; }
   .hero-art { left: 26%; right: -20%; }
   .scene-tools { right: calc(20vw + 18px); }
-  .hero-actions { gap: 18px; }
   .hero-actions .button { font-size: 15px; gap: 15px; min-height: 50px; }
   .readings { grid-template-columns: 1fr 1fr; row-gap: 24px; }
   .reading:nth-child(3) { padding-left: 0; border: 0; }
@@ -145,9 +131,8 @@
   .hero-copy { max-width: 100%; }
   .hero h1 { font-size: clamp(53px, 14.4vw, 80px); }
   .hero-intro { max-width: 380px; margin-block: 17px 22px; }
-  .hero-note { margin-top: 13px; font-size: 12px; }
-  .availability { margin-bottom: 18px; font-size: 13px; }
-  .hero-art { position: relative; inset: auto; margin-top: -4px; height: clamp(335px, 92vw, 465px); }
+
+  .hero-art { position: relative; inset: auto; margin-top: 12px; height: clamp(335px, 98vw, 480px); }
   .hero-scene { inset: 0; mask-image: linear-gradient(transparent, #000 23%); }
   .scene-tools { right: 18px; bottom: 15px; }
   .scene-tools button { width: 40px; height: 40px; }
@@ -170,9 +155,8 @@
   .bitcoin-field-archive h3, .bitcoin-field-status, .questions summary { font-size: 16px; }
 }
 @media (max-width: 380px) {
-  .hero-actions { gap: 14px; }
   .hero-actions .button { padding-inline: 15px; font-size: 14px; gap: 12px; }
-  .hero-actions .plain-link { font-size: 14px; }
+
   .reading-icon, .reading img { display: none; }
   .reading { font-size: 11px; }
 }
