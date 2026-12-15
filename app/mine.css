@@ -1288,7 +1288,7 @@
   :root { --stage-inset:10px }
   .console-header { gap:4px; padding-inline:8px }
   .brand { font-size:18px }
-  .mode-status { padding-inline:4px; font-size:10px }
+  .mode-status { font-size:10px }
   .header-balance strong { font-size:11px }
   .rig-workspace { --stage-inset:10px }
   .position-card { padding-inline:6px }
@@ -1378,7 +1378,7 @@
 }
 @media(max-width:360px) {
   .batch-figures>div { gap:1px 4px }
-  .batch-figures>div>.usd-value { margin-left:54px }
+  .batch-figures>div>.usd-value { margin-left:0 }
   .position-card .cap-control select { padding-right:9px }
 }
 
@@ -1955,7 +1955,9 @@ html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mo
   .console-header { gap:10px; padding-inline:12px }
   .console-header .brand { font-size:22px }
   .console-header .brand img { width:19px; height:24px }
-  .console-header .mode-status { font-size:11px }
+  .console-header .mode-status { font-size:11px; white-space:normal; max-width:9ch }
+  .mainnet-status-actions { gap:6px 9px }
+  .mainnet-status-actions a { font-size:12px }
   .console-header .overview-link { width:44px; justify-content:center; padding:0; border:0 }
   .console-header .overview-link span { display:none }
   .console-header .overview-link svg { width:19px; height:19px }
@@ -1965,54 +1967,53 @@ html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mo
   .console-header #wallet-toolbar-label { display:none }
   .console-header .funding-actions { gap:4px }
   .console-header .wallet-open { padding-inline:9px }
-  .console-header .mode-status { white-space:normal; max-width:9ch }
   .position-card .position-form { column-gap:6px }
   .position-card .commit-button { padding-inline:2px; font-size:12px }
 }
 @media(max-width:700px) {
-  .console-page .console-header,
-  .console-page .console-header:has(.funding-actions:not([hidden])) {
+  .console-page { grid-template-rows:auto minmax(225px,1fr) auto }
+  .console-page .console-header {
     display:grid;
-    grid-template-columns:auto minmax(0,1fr) 44px;
-    grid-template-rows:44px auto;
+    grid-template-columns:minmax(0,1fr) auto 44px;
+    grid-template-rows:52px 44px;
     align-items:center;
     gap:4px 6px;
     min-height:0;
     padding:6px 12px;
   }
-  .console-page .console-header .brand { grid-area:1 / 1; justify-self:start; align-self:start; gap:6px }
+  .console-page .console-header .brand { grid-area:1 / 1; justify-self:start; align-self:start; gap:6px; margin-top:4px }
   .console-page .console-header .mode-status {
     grid-area:1 / 1;
     justify-self:start;
     align-self:end;
     max-width:none;
-    margin:0 0 1px 2px;
+    margin:0 0 5px 2px;
     gap:5px;
     padding:0;
     font-size:10px;
   }
   .console-page .console-header .mode-status::before { width:5px; height:5px }
-  .console-page .console-header .console-mode-selector { grid-area:2 / 1 / 3 / -1; justify-self:start }
+  .console-page .console-header .console-mode-selector { grid-area:1 / 2 / 2 / -1; justify-self:end }
   .console-mode-selector a { min-height:44px; padding-inline:10px }
-  .console-page .console-header .funding-actions { grid-area:1 / 2; justify-self:end }
-  .console-page .console-header .header-balance,
-  .console-page .console-header:has(.funding-actions:not([hidden])) .header-balance {
-    grid-area:2 / 2 / 3 / -1;
-    justify-self:end;
+  .console-page .console-header .funding-actions { grid-area:2 / 2; justify-self:end }
+  .console-page .console-header .header-balance {
+    grid-area:2 / 1;
+    justify-self:start;
+    align-items:start;
     margin:0;
   }
-  .console-page .console-header .mobile-details { grid-area:1 / 3; justify-self:end; border-radius:10px; background:var(--panel) }
+  .console-page .header-balance>span { display:block; font-size:10px }
+  .console-page .console-header .header-balance strong { justify-items:start }
+  .console-page .console-header .header-balance small { margin-left:4px }
+  .console-page .console-header .mobile-details { grid-area:2 / 3; justify-self:end; border-radius:10px; background:var(--panel) }
   .console-page .console-header .mobile-details svg { fill:var(--panel) }
-  .console-page .console-header .header-balance .usd-value { font-size:11px }
-  html[data-console-mode=mainnet] .console-page .console-header,
-  html[data-console-mode=mainnet] .console-page .console-header:has(.funding-actions:not([hidden])) {
+  .console-page .console-header .header-balance .usd-value { font-size:10px; margin:0 }
+  html[data-console-mode=mainnet] .console-page .console-header {
     grid-template-columns:minmax(0,1fr) auto;
     grid-template-rows:52px;
-    padding-block:8px;
+    padding-block:6px;
   }
   html[data-console-mode=mainnet] .console-page .console-header .console-mode-selector { grid-area:1 / 2 }
-  html[data-console-mode=mainnet] .console-page .console-header .brand { margin-top:4px }
-  html[data-console-mode=mainnet] .console-page .console-header .mode-status { margin-bottom:5px }
   html[data-console-mode=mainnet] .console-page { grid-template-rows:auto minmax(680px,1fr) }
   html[data-console-mode=mainnet] .rig-workspace {
     grid-template-columns:minmax(0,1fr);
@@ -2043,7 +2044,7 @@ html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mo
   }
   .mainnet-status-copy h2 { font-size:clamp(26px,8vw,36px) }
   .mainnet-status-copy p { font-size:13px; margin-top:9px }
-  .mainnet-status-actions { gap:0 12px }
+  .mainnet-status-actions { gap:6px 12px }
   .mainnet-funding { padding-top:14px }
   .mainnet-funding-split dt { font-size:12px }
   .mainnet-funding-split { gap:7px }
@@ -2058,8 +2059,7 @@ html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mo
   .dual-dock .dock-footnote>button { gap:0 }
 }
 @media(max-width:360px) {
-  .console-page .console-header,
-  .console-page .console-header:has(.funding-actions:not([hidden])) { padding-inline:9px; gap:4px }
+  .console-page .console-header { padding-inline:9px; gap:4px }
   .console-mode-selector a { padding-inline:8px; font-size:11px }
   .position-card { border-radius:10px }
   .position-card .position-form { grid-template-columns:minmax(60px,1fr) minmax(58px,1.08fr) }
@@ -2069,6 +2069,12 @@ html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mo
   .position-card .amount-control>label { font-size:10px }
   .mainnet-status-actions a { font-size:12px }
   .scene-footline .scene-bitcoin-network { padding-left:4px; max-width:none }
+  .scene-footline .scene-bitcoin-network::after { display:none }
+  .batch-figures strong { font-size:10px }
+  .batch-figures>div { gap:1px 3px }
+  .batch-figures>div>span:first-child { flex-basis:55px; white-space:nowrap }
+  .round-indicator { justify-content:flex-start }
+  .position-card .position-state { font-size:9px }
 }
 @media(prefers-reduced-motion:no-preference) {
   .console-mode-selector a, .position-card, .position-card .amount-field, .position-card .cap-control select, .batch-controls>button, .tool-rail svg, .mainnet-status-actions a {
