@@ -2,18 +2,19 @@
 
 [SatMiner](https://satminer.io) is a Bitcoin-themed mining protocol preview with two-position practice rounds. The homepage visualizes confirmed Bitcoin block hashes and shows recent unconfirmed transactions from the public mempool. Practice uses simulated WBTC.
 
-**SatMiner (SATMINER) token mint on Solana**
+**SATMINER contract address (CA) on Solana**
 
 [`J64uz9kaYJc2RpN2JSKwUTx9EysrLPGwouqAGPtRbnyF`](https://explorer.solana.com/address/J64uz9kaYJc2RpN2JSKwUTx9EysrLPGwouqAGPtRbnyF)
 
 - [Open the console](https://satminer.io/mine)
+- [Track WBTC funding on Mainnet](https://satminer.io/mine?mode=mainnet)
 - [Verify a practice outcome](https://satminer.io/verify)
 - [Download the brand kit](https://satminer.io/brand)
 - [Follow @satminer on X](https://x.com/satminer)
 
 ## Treasury funding wallet
 
-[SATMINER trades on Meteora](https://dexscreener.com/solana/6q9vbKuAMxq2iFVzXLX68gVdyvxeGS545sW5R3Js9Y5e) generate creator fees in Portal WBTC. [Etchy’s fee router](https://api.etchy.fun/api/coins/J64uz9kaYJc2RpN2JSKwUTx9EysrLPGwouqAGPtRbnyF) allocates 100% of the creator share to the treasury wallet below. This wallet will fund the initial **0.01 Portal WBTC** payout reserve in the SatMiner vault.
+[SATMINER trades on Meteora](https://dexscreener.com/solana/6q9vbKuAMxq2iFVzXLX68gVdyvxeGS545sW5R3Js9Y5e) generate creator fees in Portal WBTC. [Etchy’s fee router](https://api.etchy.fun/api/coins/J64uz9kaYJc2RpN2JSKwUTx9EysrLPGwouqAGPtRbnyF) allocates 100% of the creator share to the treasury wallet below. On 15 December 2026, this wallet [credited the initial **0.01 Portal WBTC** reserve](https://explorer.solana.com/tx/4EX3WeL2uVRsrJw8pgdF4HUwebiQbCt1zM4eFAMUQzJUjrj67HDHNmaTvDK9UaUmJMzCFRvsWo2ZGZSF6yPyP4Qv) to the SatMiner vault. Public deposits remain closed pending end-to-end verification.
 
 [`FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff`](https://explorer.solana.com/address/FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff)
 
