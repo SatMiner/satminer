@@ -50,6 +50,9 @@ function atoms(value) {
 }
 
 function setFunding(data) {
+  const pending = data?.available === false && data.reason === 'mint-unconfigured';
+  $('mainnet-funding').hidden = pending;
+  if (pending) return;
   const progress = $('mainnet-funding-progress');
   const observed = $('mainnet-observed');
   const note = $('mainnet-funding-note');

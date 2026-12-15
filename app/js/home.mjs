@@ -90,6 +90,12 @@ for (const [id, url, format] of sources) {
       const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(7000) });
       if (!response.ok) throw Error();
       const data = await response.json();
+      if (id === 'funding' && data?.available === false && data.reason === 'mint-unconfigured') {
+        node.textContent = 'Awaiting launch';
+        node.classList.remove('long');
+        node.removeAttribute('title');
+        return;
+      }
       const age = Date.now() - Date.parse(data.observedAt);
       const text = data.available === true && age >= -30_000 && age < 90_000 && format(data);
       if (!text) throw Error();
