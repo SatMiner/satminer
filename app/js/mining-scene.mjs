@@ -281,11 +281,12 @@ function fallbackMarkup(id) {
 }
 
 export class MiningScene {
-  constructor({ canvas, host, fallback, centered = false } = {}) {
+  constructor({ canvas, host, fallback, centered = false, travel = 0 } = {}) {
     this.canvas = canvas || document.getElementById('mining-canvas');
     this.host = host || document.getElementById('scene-host');
     this.fallback = fallback || document.getElementById('scene-fallback');
     this.centered = centered;
+    this.travel = travel;
     this.state = { phase: 'ready', multiplier: 1, depth: 0 };
     this.paused = false;
     this.disposed = false; this.raf = 0; this.lastTime = 0; this.elapsed = 0;
@@ -389,7 +390,9 @@ export class MiningScene {
   }
 
   buildDrill() {
-    this.rig = new THREE.Group(); this.scene.add(this.rig);
+    // Move the complete assembly independently of the rotor and its vibration.
+    this.carriage = new THREE.Group(); this.scene.add(this.carriage);
+    this.rig = new THREE.Group(); this.carriage.add(this.rig);
     this.rotor = new THREE.Group(); this.rig.add(this.rotor);
     const steel = new THREE.MeshStandardMaterial({ color: 0xc9d0d1, metalness: .86, roughness: .3, envMapIntensity: 1.22 });
     const machined = new THREE.MeshStandardMaterial({ color: 0x758087, metalness: .89, roughness: .31, envMapIntensity: 1.17 });
@@ -428,7 +431,9 @@ export class MiningScene {
     cylinder(motor, .77, .94, .16, 8, gunmetal, 0, 4.49, 0);
     cylinder(motor, .62, .76, .19, 8, machined, 0, 4.62, 0);
     cylinder(motor, .43, .51, .34, 20, gunmetal, 0, 4.83, 0);
-    cylinder(motor, .3, .33, 3.87, 28, steel, 0, 6.78, 0);
+    // Keep the shafts anchored above the frame throughout the carriage travel.
+    const lift = this.travel / 2;
+    cylinder(motor, .3, .33, 3.87 + this.travel, 28, steel, 0, 6.78 + lift, 0);
 
     const face = new THREE.Group(); this.rig.add(face);
     face.rotation.y = .13;
@@ -447,7 +452,7 @@ export class MiningScene {
       sidePlate.rotation.z = side * .08;
     }
 
-    const support = new THREE.Group(); support.position.z = DRILL_Z; this.scene.add(support);
+    const support = new THREE.Group(); support.position.z = DRILL_Z; this.carriage.add(support);
     box(support, 2.78, .47, .92, gunmetal, 0, 3.58, -.03);
     box(support, 2.82, .077, .96, machined, 0, 3.34, -.03);
     cylinder(support, .58, .58, .54, 12, gunmetal, 0, 3.76, 0);
@@ -455,14 +460,14 @@ export class MiningScene {
     const pistonCollar = new THREE.CylinderGeometry(.17, .17, .19, 12);
     for (const side of [-1, 1]) {
       const x = side * 1.05;
-      box(support, .25, 3.46, .32, gunmetal, x, 3.76, -.31);
-      box(support, .073, 2.94, .054, machined, x - side * .042, 3.79, -.129);
-      cylinder(support, .086, .086, 2.52, 16, steel, x, 3.81, .14);
+      box(support, .25, 3.46 + this.travel, .32, gunmetal, x, 3.76 + lift, -.31);
+      box(support, .073, 2.94 + this.travel, .054, machined, x - side * .042, 3.79 + lift, -.129);
+      cylinder(support, .086, .086, 2.52 + this.travel, 16, steel, x, 3.81 + lift, .14);
       add(support, pistonCollar, enamel, x, 3.55, .14);
       box(this.rig, .33, .27, .64, gunmetal, x, 4.46, -.05);
       const hose = new THREE.CatmullRomCurve3([
         new THREE.Vector3(x * .62, 2.1, -.44), new THREE.Vector3(x * 1.32, 2.21, -.72),
-        new THREE.Vector3(x * 1.51, 3.53, -.57), new THREE.Vector3(x * 1.26, 4.32, -.25),
+        new THREE.Vector3(x * 1.51, 3.53, -.57), new THREE.Vector3(this.travel ? x : x * 1.26, 4.32, -.25),
       ]);
       add(support, new THREE.TubeGeometry(hose, 20, .076, 8, false), rubber, 0, 0, 0);
     }
