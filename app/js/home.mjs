@@ -91,7 +91,7 @@ for (const [id, url, format] of sources) {
       if (!response.ok) throw Error();
       const data = await response.json();
       if (id === 'funding' && data?.available === false && data.reason === 'mint-unconfigured') {
-        node.textContent = 'Awaiting launch';
+        node.textContent = 'Tracking pending';
         node.classList.remove('long');
         node.removeAttribute('title');
         return;

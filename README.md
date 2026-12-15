@@ -2,6 +2,10 @@
 
 [SatMiner](https://satminer.io) is a Bitcoin-themed mining protocol preview with two-position practice rounds. The homepage visualizes confirmed Bitcoin block hashes and shows recent unconfirmed transactions from the public mempool. Practice uses simulated WBTC.
 
+**SatMiner (SATMINER) token mint on Solana**
+
+[`J64uz9kaYJc2RpN2JSKwUTx9EysrLPGwouqAGPtRbnyF`](https://explorer.solana.com/address/J64uz9kaYJc2RpN2JSKwUTx9EysrLPGwouqAGPtRbnyF)
+
 - [Open the console](https://satminer.io/mine)
 - [Verify a practice outcome](https://satminer.io/verify)
 - [Download the brand kit](https://satminer.io/brand)
@@ -9,7 +13,7 @@
 
 ## Treasury funding wallet
 
-SatMiner will use creator fees from SAT trading to fund the mainnet payout reserve. The wallet below will receive those fees and transfer the initial **0.01 Portal WBTC** to the SatMiner vault.
+SatMiner plans to fund the mainnet payout reserve with creator fees from [SATMINER trading on Meteora](https://dexscreener.com/solana/6q9vbKuAMxq2iFVzXLX68gVdyvxeGS545sW5R3Js9Y5e). The designated treasury wallet below will fund the initial **0.01 Portal WBTC** reserve in the SatMiner vault.
 
 [`FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff`](https://explorer.solana.com/address/FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff)
 
