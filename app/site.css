@@ -55,6 +55,14 @@ button { cursor: pointer; }
 }
 .header-inner nav a:hover, .footer-inner nav a:hover, .plain-link:hover { color: var(--text); }
 .header-inner nav a[aria-current], .footer-inner nav a[aria-current] { color: var(--accent); }
+.x-link { min-width: 32px; min-height: 44px; justify-content: center; }
+.x-link:hover img { filter: brightness(1.2); }
+@media (min-width: 841px) {
+  .x-link span { display: none; }
+}
+@media (max-width: 840px) {
+  .x-link { justify-content: flex-start; }
+}
 .header-actions { display: flex; gap: 8px; align-items: center; }
 .button {
   display: inline-flex; justify-content: center; align-items: center; gap: 18px; min-height: 46px;
