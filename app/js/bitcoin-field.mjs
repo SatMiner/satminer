@@ -159,6 +159,7 @@ function status() {
   const state = !observedAt ? (failed && !loading ? 'unavailable' : 'loading') : failed || tooOld ? 'delayed' : 'live';
   const label = { loading: 'Reading Bitcoin mainnet…', unavailable: 'Bitcoin data unavailable', delayed: 'Last observed Bitcoin blocks', live: 'Bitcoin mainnet' }[state];
   field.dataset.state = state;
+  document.dispatchEvent(new CustomEvent('bitcoin-tip', { detail: state === 'live' ? blocks[0] : null }));
   if ($('status').textContent !== label) $('status').textContent = label;
 }
 
@@ -197,6 +198,14 @@ async function refresh() {
 $('refresh').hidden = false;
 $('refresh').addEventListener('click', () => void refresh());
 let visible = !('IntersectionObserver' in window);
+let tipVisible = false;
+const tipHeight = document.getElementById('tip-height');
+if (tipHeight && 'IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => {
+    tipVisible = entry.isIntersecting;
+    if (tipVisible && (!observedAt || Date.now() - observedAt >= POLL_MS)) void refresh();
+  }, { rootMargin: '500px 0px' }).observe(tipHeight);
+}
 if (visible) void refresh();
 else new IntersectionObserver(([entry]) => {
   visible = entry.isIntersecting;
@@ -204,10 +213,10 @@ else new IntersectionObserver(([entry]) => {
 }, { rootMargin: '280px 0px' }).observe(field);
 setInterval(() => {
   status();
-  if (visible && !document.hidden) void refresh();
+  if ((visible || tipVisible) && !document.hidden) void refresh();
 }, POLL_MS);
 document.addEventListener('visibilitychange', () => {
   syncCubeMotion();
   if (!document.hidden) void loadCube();
-  if (visible && !document.hidden) void refresh();
+  if ((visible || tipVisible) && !document.hidden) void refresh();
 });
