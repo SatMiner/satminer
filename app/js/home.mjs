@@ -71,7 +71,7 @@ function progress(data) {
   const values = [data.unclaimedFeeAtoms, data.feeReceiverAtoms, data.reserveAtoms, data.progressAtoms];
   if (data.targetAtoms !== '1000000' || !values.every((item) => typeof item === 'string' && /^(0|[1-9][0-9]{0,19})$/.test(item))) return null;
   const [unclaimed, wallet, vault, total] = values.map(BigInt);
-  if (unclaimed + wallet + vault !== total) return null;
+  if ((data.venue === 'meteora-dbc' && unclaimed !== 0n) || unclaimed + wallet + vault !== total) return null;
   return formatWbtc(total) + ' / 0.01 WBTC';
 }
 
@@ -101,7 +101,7 @@ for (const [id, url, format] of sources) {
       if (!text) throw Error();
       node.textContent = text;
       node.classList.toggle('long', text.length > 16);
-      node.title = (id === 'market' ? 'Indicative WBTC price from DEX Screener' : 'Unclaimed fees, fee wallet and vault reserve') + ' at ' + new Date(data.observedAt).toLocaleTimeString();
+      node.title = (id === 'market' ? 'Indicative WBTC price from DEX Screener' : 'Treasury wallet and vault reserve') + ' at ' + new Date(data.observedAt).toLocaleTimeString();
     } catch {
       node.textContent = fallback;
       node.classList.remove('long');

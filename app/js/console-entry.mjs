@@ -10,7 +10,7 @@ const mainnetLink = $('mainnet-mode-link');
 const scene = new MiningScene();
 const copy = {
   checking: ['Checking Mainnet', 'Reading the Solana launch status.'],
-  blocked: ['Deposits closed', 'Creator fees from SatMiner token trades will fund the payout reserve. Mining opens once the vault holds 0.01 WBTC and we verify deposits, settlement, and withdrawals.'],
+  blocked: ['Deposits closed', 'SATMINER trades on Meteora generate creator fees in WBTC. Mining opens after the vault reaches 0.01 WBTC and deposits, settlement and withdrawals pass verification.'],
   offline: ['Mainnet unavailable', 'Launch status couldn’t be verified. We’ll check again automatically.'],
   paused: ['Deposits paused', 'New mainnet deposits are paused.'],
   ready: ['Mainnet ready', 'Check the launch details for access to funded rounds.'],
@@ -59,7 +59,10 @@ function setFunding(data) {
   const percentLabel = $('mainnet-funding-percent');
   try {
     if (data?.available !== true) throw new Error('Funding unavailable');
+    const meteora = data.venue === 'meteora-dbc';
     const unclaimed = atoms(data.unclaimedFeeAtoms);
+    if (meteora && unclaimed !== 0n) throw new Error('Pool fees cannot count as treasury funds');
+    const pendingPool = meteora && data.poolCreatorFeeAtoms != null ? atoms(data.poolCreatorFeeAtoms) : null;
     const fees = atoms(data.feeReceiverAtoms);
     const reserve = atoms(data.reserveAtoms);
     const total = assertU64(unclaimed + fees + reserve);
@@ -80,10 +83,15 @@ function setFunding(data) {
     $('mainnet-target').textContent = `${formatWbtc(target)} WBTC`;
     $('mainnet-verified').textContent = `${formatWbtc(reserve)} WBTC`;
     $('mainnet-pending').textContent = `${formatWbtc(fees)} WBTC`;
-    $('mainnet-unclaimed').textContent = `${formatWbtc(unclaimed)} WBTC`;
+    const poolValue = $('mainnet-unclaimed');
+    poolValue.previousElementSibling.textContent = meteora ? 'Pending on Meteora' : 'Unclaimed creator fees';
+    poolValue.textContent = meteora && pendingPool === null
+      ? 'Unavailable' : `${formatWbtc(pendingPool ?? unclaimed)} WBTC`;
     observed.dateTime = date.toISOString();
     observed.textContent = `Checked ${date.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })} UTC`;
-    note.textContent = total >= target && reserve < target ? 'The vault still needs its 0.01 WBTC credit before launch.' : '';
+    note.textContent = total >= target && reserve < target
+      ? 'The vault still needs its 0.01 WBTC credit before launch.'
+      : meteora ? 'Etchy collects fees from the pool. They count toward the target once they reach the treasury.' : '';
     note.hidden = !note.textContent;
   } catch {
     progress.removeAttribute('value');

@@ -13,7 +13,7 @@
 
 ## Treasury funding wallet
 
-SatMiner plans to fund the mainnet payout reserve with creator fees from [SATMINER trading on Meteora](https://dexscreener.com/solana/6q9vbKuAMxq2iFVzXLX68gVdyvxeGS545sW5R3Js9Y5e). The designated treasury wallet below will fund the initial **0.01 Portal WBTC** reserve in the SatMiner vault.
+[SATMINER trades on Meteora](https://dexscreener.com/solana/6q9vbKuAMxq2iFVzXLX68gVdyvxeGS545sW5R3Js9Y5e) generate creator fees in Portal WBTC. [Etchy’s fee router](https://api.etchy.fun/api/coins/J64uz9kaYJc2RpN2JSKwUTx9EysrLPGwouqAGPtRbnyF) allocates 100% of the creator share to the treasury wallet below. This wallet will fund the initial **0.01 Portal WBTC** payout reserve in the SatMiner vault.
 
 [`FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff`](https://explorer.solana.com/address/FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff)
 
