@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111416">
+  <meta name="theme-color" content="#0b0d10">
   <meta name="description" content="Independently recompute the outcome and return recorded in a SatMiner practice receipt.">
   <title>SatMiner: Verify a receipt</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/verify.css">
+  <script type="module" src="/js/site.mjs"></script>
   <script type="module" src="/js/verify.mjs"></script>
 </head>
 <body class="verify-page">
@@ -16,65 +17,88 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="24" height="30">SatMiner<span>.</span></a>
+      <nav id="site-navigation" aria-label="Main navigation">
+        <a href="/#protocol">How it works</a><a href="/#bitcoin-field">Bitcoin network</a><a href="/verify" aria-current="page">Verify</a><a href="https://github.com/SatMiner/satminer"><img src="/assets/github.svg" width="18" height="18" alt="">GitHub</a>
+      </nav>
       <div class="header-actions">
-        <a class="button button-outline" href="https://github.com/SatMiner/satminer">GitHub</a>
-        <a class="button button-primary" href="/mine">Open console</a>
+        <a class="button button-outline" href="/mine">Open console <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="site-navigation"><span></span><span></span></button>
       </div>
     </div>
   </header>
   <main class="container verify-main" id="main">
     <header class="verify-intro">
       <h1>Verify a receipt</h1>
-      <p>Recompute the recorded layer result and WBTC return in your browser. Find the inputs under Receipts in the console.</p>
+      <p>Check a practice round’s final layer and WBTC return in your browser. Open a receipt in the <a href="/mine">console</a> and choose <strong>Open in Verify</strong> to fill in the details.</p>
     </header>
     <div class="verify-grid">
       <section class="verify-tool" aria-labelledby="tool-title">
-        <header class="verify-tool-title"><h2 id="tool-title">Receipt inputs</h2><button type="button" class="button button-outline" id="load-example" disabled>Load example</button></header>
+        <header class="verify-tool-title">
+          <h2 id="tool-title">Receipt inputs</h2>
+          <span class="verify-local"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Checked locally</span>
+        </header>
         <form id="verify-form">
           <div class="verify-fields">
-            <label>Round ID<input name="round" type="text" inputmode="numeric" maxlength="20" spellcheck="false" required></label>
-            <label>Layer<input name="layer" type="number" min="-1" max="115" step="1" placeholder="0–115" required></label>
-            <label class="verify-wide">Layer input (hex)<input name="input" type="text" maxlength="66" spellcheck="false" autocomplete="off" placeholder="64 hexadecimal characters" aria-describedby="input-note"><small id="input-note">For a refund before drilling began, use layer −1 and leave the input blank.</small></label>
+            <label>Round ID<input name="round" type="text" inputmode="numeric" maxlength="20" spellcheck="false" placeholder="1" required></label>
+            <label>Layer<input name="layer" type="number" min="-1" max="115" step="1" placeholder="0 to 115" required></label>
+            <label class="verify-wide">Layer input (hex)<textarea name="input" rows="2" maxlength="66" spellcheck="false" autocomplete="off" autocapitalize="none" placeholder="64 hexadecimal characters" aria-describedby="input-note"></textarea><small id="input-note">Refunded before the round began? Use layer −1 and leave this blank.</small></label>
             <label>Stake (WBTC)<input name="stake" type="text" inputmode="decimal" maxlength="32" placeholder="0.0001" required></label>
             <label>Returned (WBTC)<input name="returned" type="text" inputmode="decimal" maxlength="32" placeholder="0.00016169" required></label>
-            <label>Recorded outcome<select name="outcome" required><option value="">Select an outcome</option><option value="extracted">Extracted</option><option value="capped">Auto-extracted</option><option value="collapsed">Collapsed</option><option value="void">Refunded</option></select></label>
+            <label>Recorded outcome<span class="verify-select"><select name="outcome" required><option value="">Select outcome</option><option value="extracted">Extracted</option><option value="capped">Auto-extracted</option><option value="collapsed">Collapsed</option><option value="void">Refunded</option></select><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></span></label>
             <label>Recorded multiplier<input name="multiplier" type="text" inputmode="decimal" maxlength="10" placeholder="Optional"></label>
           </div>
-          <button type="submit" class="button button-primary" id="check-receipt">Verify receipt</button>
+          <div class="verify-actions">
+            <button type="submit" class="button button-primary" id="check-receipt">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5c0 5.5 4 8.5 8 10 4-1.5 8-4.5 8-10V6Z"/><path d="m8.5 12 2.4 2.4 4.8-5"/></svg>
+              Verify receipt
+            </button>
+            <button type="button" class="button button-outline" id="load-example" disabled>Load example</button>
+          </div>
         </form>
+      </section>
+      <div class="verify-report">
         <div class="verify-result" id="verify-result" data-state="ready" role="status" aria-atomic="true">
-          <strong id="verify-status">Ready to verify</strong>
-          <p id="verify-detail">Load the example or enter a receipt from your practice round.</p>
+          <div class="receipt-scanner" aria-hidden="true">
+            <svg width="152" height="112" viewBox="0 0 152 112" fill="none">
+              <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M24 28V15h13m78 0h13v13m0 56v13h-13m-78 0H24V84" opacity=".45"/></g>
+              <g stroke="#53585e" fill="#1c2025"><path d="M51 13h52v87l-6-4-6 4-7-4-7 4-7-4-7 4-6-4-6 4Z"/></g>
+              <g stroke="#85888d" stroke-width="2.5"><path d="M76 29h18M76 35h12M60 48h34M60 55h20m6 0h8"/></g>
+              <path fill="currentColor" transform="translate(59 23) scale(.19)" d="M14 4h46L49 20H27l-7 6 38 13v19L39 73 2 60V43l39 13 5-4L4 37V19zM21 65l18 8-9 7z"/>
+              <path d="M60 66h34" stroke="#767a80" stroke-dasharray="2 2"/>
+              <path stroke="#9ba0a5" stroke-width="1.5" d="M60 74v11m4-11v11m3-11v11m2-11v11m4-11v11m2-11v11m3-11v11m5-11v11m2-11v11m4-11v11m4-11v11"/>
+              <g class="scanner-beam" stroke="currentColor" stroke-linecap="round"><path d="M35 56h82" stroke-width="8" opacity=".08"/><path d="M35 56h82" stroke-width="2"/></g>
+            </svg>
+          </div>
+          <div class="verify-message">
+            <svg class="verify-indicator" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path class="match-icon" d="m7.5 12 3 3 6-6"/><path class="mismatch-icon" d="M12 7.5V13m0 3.5v.01"/></svg>
+            <strong id="verify-status">Ready to verify</strong>
+            <p id="verify-detail">Enter a practice receipt or load the example to see the calculation.</p>
+          </div>
           <dl class="verify-result-values" id="verify-result-values" hidden>
             <div><dt>Layer result</dt><dd id="verified-layer"></dd></div>
             <div><dt>Expected return</dt><dd id="verified-return"></dd></div>
             <div class="verify-digest"><dt>SHA-256 digest</dt><dd><code id="verified-digest"></code></dd></div>
           </dl>
         </div>
-      </section>
-      <aside class="verify-evidence" aria-labelledby="evidence-title">
-        <h2 id="evidence-title">What can you check?</h2>
-        <section>
-          <h3>Layer result</h3>
-          <p>The verifier hashes a fixed SatMiner practice label, the recorded 32-byte input, the round ID and the layer number using SHA-256. It uses the digest to check whether that layer survives.</p>
-        </section>
-        <section>
-          <h3>Return in WBTC</h3>
-          <p>The verifier applies the fixed-point multiplier and rounds down to the smallest WBTC unit. A collapsed position returns zero. A refund returns the stake.</p>
-        </section>
-        <section>
-          <h3>Fairness of the input</h3>
-          <p>The calculation check covers one layer. A live fairness proof would require an independently verifiable record of earlier layers and randomness bound to each round before its outcome.</p>
-          <p>Bitcoin blocks on the homepage are public network data. The practice console uses its own inputs and simulated balances.</p>
-        </section>
-        <a class="verify-source" href="https://github.com/SatMiner/satminer">Read the source on GitHub</a>
-      </aside>
+        <aside class="verify-evidence" aria-labelledby="evidence-title">
+          <h2 id="evidence-title">What this checks</h2>
+          <p>A match confirms the calculation for one layer. It can’t establish the fairness of the random input or verify earlier layers.</p>
+          <details>
+            <summary>How the result is calculated</summary>
+            <p>The verifier hashes the SatMiner practice label, the recorded 32-byte input, the round ID and the layer number with SHA-256. The digest determines whether the layer survives.</p>
+            <p>It multiplies the stake by the layer multiplier and rounds down to the smallest WBTC unit. A collapse returns zero and a refund returns the stake.</p>
+            <p>Proving fairness would also require independently verifiable earlier layers and randomness bound to each round before the outcome. Practice uses simulated balances and its own inputs, separate from the Bitcoin data on the homepage.</p>
+          </details>
+          <a class="verify-source" href="https://github.com/SatMiner/satminer/blob/main/app/js/verify.mjs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>View verifier on GitHub</a>
+        </aside>
+      </div>
     </div>
   </main>
   <footer class="site-footer">
     <div class="container footer-inner">
       <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="20" height="25">SatMiner<span>.</span></a>
-      <nav aria-label="Footer navigation"><a href="/">Overview</a><a href="/verify" aria-current="page">Verify</a><a href="https://github.com/SatMiner/satminer">GitHub</a></nav>
+      <nav aria-label="Footer navigation"><a href="/verify" aria-current="page">Verify</a><a href="https://github.com/SatMiner/satminer"><img src="/assets/github.svg" width="18" height="18" alt="">GitHub</a><a href="/#compare">Compare ORE</a><a href="/#questions">FAQ</a><a href="/brand">Brand kit</a></nav>
+      <a class="button button-outline" href="/mine">Open console <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </div>
   </footer>
 </body>

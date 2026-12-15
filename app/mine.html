@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111416">
+  <meta name="theme-color" content="#0b0d10">
   <meta name="description" content="Open SatMiner’s Practice console or check Solana Mainnet status.">
   <title>SatMiner: Mining console</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
@@ -32,7 +32,7 @@
       </button>
       <button type="button" id="wallet-swap-launch" class="wallet-open wallet-deposit" aria-haspopup="dialog" aria-controls="wallet-dialog" hidden>Deposit</button>
     </div>
-    <a class="overview-link" href="/" title="Back to overview" aria-label="Back to SatMiner overview"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m11 5-5 5 5 5M6 10h10"/></svg><span>Overview</span></a>
+    <a class="overview-link" href="/" title="Back to overview" aria-label="Back to SatMiner overview"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 9 10 3.5 16.5 9v7.5H12v-5H8v5H3.5V9Z"/></svg><span>Overview</span></a>
     <button type="button" class="mobile-details" data-drawer="receipts" title="Console menu" aria-label="Open console details" aria-controls="console-drawer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="7" cy="5" r="1.6"/><circle cx="13" cy="10" r="1.6"/><circle cx="8" cy="15" r="1.6"/></svg></button>
   </header>
 
@@ -43,7 +43,7 @@
       <button type="button" data-drawer="verify" title="Verification and risk" aria-label="Open verification and risk" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM8 12l3 3 5-6"/></svg><span>Verify</span></button>
       <button type="button" data-drawer="network" title="Bitcoin network" aria-label="Open Bitcoin network data" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9M8 5.2l8 4.6"/></svg><span>Bitcoin</span></button>
       <span class="rail-spacer"></span>
-      <button type="button" data-drawer="settings" title="Practice settings" aria-label="Open practice settings" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v4m0 8v4M4 12h4m8 0h4M6.5 6.5l2.8 2.8m5.4 5.4 2.8 2.8M6.5 17.5l2.8-2.8m5.4-5.4 2.8-2.8"/><circle cx="12" cy="12" r="4"/></svg><span>Settings</span></button>
+      <button type="button" data-drawer="settings" title="Practice settings" aria-label="Open practice settings" aria-controls="console-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 .5-1h3l.5 1 .6 1.8 1.6.9L19 5l1.6 2.6-1.8 2 .2 2.4 1.8 2-1.6 2.8-2.7-.5-1.8 1-.7 2.6h-3.7l-.8-2.6-1.8-1-2.7.5L3.4 14l1.8-2 .1-2.3-1.8-2L5 5l2.8.7 1.6-.9z" transform="translate(0 1)"/><circle cx="12" cy="12" r="3.3"/></svg><span>Settings</span></button>
       <a class="mainnet-rail-link" href="/#release" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM7 7V4h10v3M4 12h16m-10 0v3h4v-3"/></svg><span>Launch</span></a>
       <a class="mainnet-rail-link" href="/verify" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM8 12l3 3 5-6"/></svg><span>Verify</span></a>
       <a class="mainnet-rail-link" href="/#bitcoin-field" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9M8 5.2l8 4.6"/></svg><span>Bitcoin</span></a>
@@ -70,7 +70,7 @@
         <header><h2 id="stage-miners-title">Live miners</h2><span id="stage-miners-count">Practice</span></header>
         <p id="stage-miners-status">Connecting…</p>
         <ul id="stage-miners-list"></ul>
-        <button type="button" data-drawer="miners">View activity</button>
+        <button type="button" data-drawer="miners">View activity<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></button>
       </aside>
       <section class="instrument-readout" aria-label="Selected position">
         <span class="metric-kicker" id="multiplier-kicker">Round multiplier</span>
@@ -106,8 +106,8 @@
           <p class="mainnet-funding-meta" id="mainnet-funding-note" hidden></p>
         </div>
         <div class="mainnet-status-actions">
-          <a href="/#release">Launch details</a>
-          <a href="https://explorer.solana.com/address/D3gbRA7o1r6z6HxzCwd6JEJGu3naXNAqCNA5kbjnL7Ai" target="_blank" rel="noopener noreferrer">View vault on Solana</a>
+          <a href="/#release">Launch details<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></a>
+          <a href="https://explorer.solana.com/address/D3gbRA7o1r6z6HxzCwd6JEJGu3naXNAqCNA5kbjnL7Ai" target="_blank" rel="noopener noreferrer">View vault on Solana<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4m-7 0h7v7"/></svg></a>
         </div>
       </section>
       <div class="scene-footline">
@@ -155,7 +155,7 @@
           <p class="position-error" id="position-error-b" role="alert" hidden></p>
         </section>
       </div>
-      <div class="dock-footnote"><p id="practice-disclosure"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4m0-7v1"/></svg>Practice only. Live mining awaits creator fees.</p><button type="button" data-drawer="verify">Risk & mechanics<span aria-hidden="true">↗</span></button></div>
+      <div class="dock-footnote"><p id="practice-disclosure"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4m0-7v1"/></svg>Practice only. Live mining awaits creator fees.</p><button type="button" data-drawer="verify">Risk &amp; mechanics<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></button></div>
       <p class="form-error" id="form-error" role="alert" hidden></p>
     </div>
   </footer>

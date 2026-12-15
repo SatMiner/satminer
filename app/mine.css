@@ -797,28 +797,32 @@
   }
 }
 
-/* Machined surfaces carry the controls. The stage, typography and one accent
-   expose the drill's state without competing with the model. */
+/* Give the stage, readout and position desk the same graphite surface scale. */
 :root {
-  --bg:#111416;
-  --panel:#1b1f22;
-  --line:#353b3f;
-  --muted:#adb3b4;
-  --steel:#8f999f;
-  --deck:#181c1f;
+  --bg:#0b0d10;
+  --panel:#14171b;
+  --cream:#f6f5f2;
+  --line:#2a3037;
+  --muted:#adb5c0;
+  --steel:#96a2b0;
+  --orange:#ff9c29;
+  --green:#79dcb0;
+  --red:#ff9d8e;
+  --deck:#0e1115;
   --rail-width:70px;
   --stage-inset:clamp(20px,2.5vw,38px);
-  --radius:5px;
+  --radius:9px;
 }
 
 .console-header {
-  padding-inline:26px;
-  gap:20px;
+  padding-inline:clamp(16px,2vw,32px);
+  gap:clamp(12px,1.5vw,24px);
   background:var(--bg);
 }
 .brand {
-  font:600 26px/1 Geist,var(--sans);
-  letter-spacing:-.035em;
+  font:680 25px/1 Geist,var(--sans);
+  letter-spacing:-.05em;
+  gap:8px;
 }
 .header-product {
   padding-left:18px;
@@ -826,16 +830,32 @@
   color:var(--muted);
   font:13px/1.1 var(--sans);
   letter-spacing:0;
+  white-space:nowrap;
 }
 .mode-status {
-  margin-left:auto;
-  background:#22272a;
-  border-color:#3c4449;
-  border-radius:4px;
-  color:#d9dddb;
-  font:550 11px/1.3 var(--sans);
-  padding:6px 9px;
+  margin-right:auto;
+  margin-left:0;
+  flex:none;
+  gap:7px;
+  background:transparent;
+  border:0;
+  color:var(--muted);
+  font:500 12px/1.3 var(--sans);
+  padding:0;
 }
+.mode-status::before, .round-indicator::before {
+  content:'';
+  flex:none;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--steel);
+}
+.mode-status[data-connection=connected]::before {
+  background:var(--green);
+  box-shadow:0 0 0 3px #79dcb017;
+}
+.mode-status:is([data-connection=busy],[data-connection=offline],[data-connection=expired])::before { background:var(--red) }
 .header-balance {
   margin-left:0;
   gap:8px;
@@ -845,7 +865,7 @@
   font:12px var(--sans);
   letter-spacing:0;
 }
-.header-balance strong { font-size:14px; color:var(--cream) }
+.header-balance strong { font:580 14px/1.3 var(--mono); color:var(--cream); font-variant-numeric:tabular-nums }
 .header-balance small,.usd-value { color:var(--muted) }
 .header-balance small { font-size:10px }
 .overview-link {
@@ -861,7 +881,7 @@
   width:var(--rail-width);
   padding-top:14px;
   gap:12px;
-  background:#171b1e;
+  background:var(--deck);
 }
 .tool-rail button {
   height:56px;
@@ -875,18 +895,23 @@
   background:#23292d;
   color:var(--cream);
 }
-.tool-rail svg { stroke-width:1.5 }
+.tool-rail svg, .overview-link svg { stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round }
+.tool-rail :is(button,a):hover svg { color:var(--orange) }
+.tool-rail :is(button,a):active svg { transform:scale(.9) }
 .rig-workspace { --stage-inset:clamp(20px,2.5vw,38px) }
 .scene-host::after {
   content:'';
   position:absolute;
   inset:0;
   pointer-events:none;
-  background:linear-gradient(90deg,transparent 46%,#11141685 79%,#111416bf);
+  background:
+    linear-gradient(0deg,#07090dd9,transparent 16%),
+    linear-gradient(90deg,#080a0eb5,transparent 25%,transparent 45%,#0b0d10cf 74%,#0b0d10f5);
 }
 .workspace-topline {
   display:grid;
   grid-template-columns:subgrid;
+  column-gap:0;
   align-items:start;
 }
 .round-indicator {
@@ -923,32 +948,40 @@
   grid-column:2;
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:1px;
-  overflow:visible;
-  border:1px solid #3d454a;
-  border-radius:var(--radius);
-  background:#3d454a;
+  gap:3px;
+  padding:3px;
+  border:1px solid #ffffff1f;
+  border-radius:12px;
+  background:#0c0f13db;
 }
 .rig-tab {
   display:block;
   min-width:0;
   min-height:44px;
-  padding:7px 10px;
+  padding:6px 8px;
   border:0;
-  border-radius:0;
-  background:#181d20;
+  border-radius:8px;
+  background:transparent;
   color:var(--muted);
   box-shadow:none;
 }
-.rig-tab:first-child { border-radius:4px 0 0 4px }
-.rig-tab:last-child { border-radius:0 4px 4px 0 }
-.rig-tab:hover { background:#242b30 }
+.rig-tab:hover { background:#ffffff0d }
 .rig-tab[aria-pressed=true] {
   color:var(--cream);
-  background:#2a3034;
-  box-shadow:inset 0 -2px 0 var(--orange);
+  background:#2a3038;
+  box-shadow:inset 0 1px 0 #ffffff14;
 }
-.rig-tab-info { gap:2px }
+.rig-tab-info { align-items:center; gap:2px }
+.rig-tab-label::before {
+  content:'';
+  width:6px;
+  height:6px;
+  background:var(--orange);
+  border-radius:50%;
+  opacity:0;
+  margin-left:-12px;
+}
+.rig-tab[aria-pressed=true] .rig-tab-label::before { opacity:1 }
 .rig-tab-label {
   font:600 12px/1.25 var(--sans);
   color:inherit;
@@ -972,8 +1005,7 @@
 .depth-rail em { display:none }
 
 .instrument-readout {
-  padding:16px 0 14px 17px;
-  border-left:1px solid #555f65;
+  padding:16px 0 14px;
 }
 .metric-kicker {
   font:500 13px/1.3 var(--sans);
@@ -985,7 +1017,7 @@
   font-family:var(--sans);
   font-weight:570;
   font-variant-numeric:lining-nums tabular-nums;
-  letter-spacing:.012em;
+  letter-spacing:-.033em;
   color:var(--cream);
   text-shadow:none;
 }
@@ -999,11 +1031,11 @@
 }
 #drill-panel[data-phase=active] .main-multiplier span { color:var(--orange) }
 .scene-status { font-size:13px; color:var(--muted) }
-.position-readout,.cap-readout { border-color:#4a5359 }
+.position-readout,.cap-readout { border-color:#ffffff24 }
 .position-readout>div>span,.cap-readout { color:var(--muted) }
 .position-readout strong { font-size:14px; color:var(--cream) }
 .position-readout small { color:var(--muted); font-size:9px }
-.position-readout .payout-value { color:#f4d2a5 }
+.position-readout .payout-value { color:#ffc47b }
 .cap-readout { font:11px/1.25 var(--sans); letter-spacing:0 }
 .cap-readout strong { color:var(--cream); font-size:12px }
 .scene-footline {
@@ -1022,7 +1054,7 @@
 .scene-bitcoin-network:hover { color:var(--cream) }
 
 .dual-dock {
-  border-color:#444d52;
+  border-color:var(--line);
   background:var(--deck);
   box-shadow:none;
 }
@@ -1046,9 +1078,9 @@
 .batch-figures small { color:var(--muted) }
 .batch-controls>button {
   justify-content:center;
-  border-color:#505a60;
+  border-color:#434a53;
   border-radius:var(--radius);
-  background:#252c30;
+  background:#20252c;
   color:var(--cream);
   min-width:119px;
   font-size:12px;
@@ -1059,20 +1091,21 @@
   background:#30393e;
 }
 .position-forms {
-  gap:1px;
-  border:1px solid #40494d;
-  background:#40494d;
-  border-radius:var(--radius);
+  border:0;
+  background:transparent;
 }
 .position-card {
-  padding:10px 12px 9px;
+  padding:11px 14px 9px;
   background:var(--panel);
-  border:0;
-  border-radius:0;
+  border:1px solid var(--line);
+  border-radius:14px;
 }
-.position-card:first-child { border-radius:4px 0 0 4px }
-.position-card:last-child { border-radius:0 4px 4px 0 }
-.position-card[data-phase=active] { background:#232629 }
+.position-card[data-phase=active] {
+  border-color:#ad702c;
+  background:#211c17;
+}
+.position-card[data-phase=paid] .position-index { color:var(--green) }
+.position-card[data-phase=collapsed] .position-index { color:var(--red) }
 .position-card-header { margin-bottom:7px }
 .position-card-header h2 {
   gap:6px;
@@ -1091,9 +1124,9 @@
 .position-card-header h2 .position-index {
   height:22px;
   width:22px;
-  border-radius:3px;
-  border:1px solid #4b5459;
-  background:#272e32;
+  border-radius:6px;
+  border:0;
+  background:#2b3139;
   color:var(--cream);
   font:550 11px var(--mono);
 }
@@ -1107,19 +1140,23 @@
 .position-card .amount-control>label>span { color:var(--steel) }
 .position-card .amount-field,.position-card .cap-control select {
   border-radius:var(--radius);
-  border-color:#454e54;
-  background-color:#111618;
+  border-color:#333b45;
+  background-color:var(--bg);
 }
 .position-card .amount-field:focus-within { border-color:var(--orange) }
 .position-card .amount-field input { font-size:16px }
 .position-card .amount-field button {
-  background:#1d2427;
-  color:#d0d5d5;
-  border-color:#454e54;
+  min-height:0;
+  align-self:center;
+  height:var(--field-height);
+  background:transparent;
+  color:#ffc37d;
+  border:0;
+  border-radius:var(--radius);
   font:550 11px var(--sans);
 }
 .position-card .amount-field button:hover {
-  background:#2c3439;
+  background:#ffffff0d;
   color:var(--cream);
 }
 .position-card .commit-button,.position-card .extract-button {
@@ -1136,7 +1173,7 @@
 .cap-executable {
   margin-top:5px;
   padding-top:6px;
-  border-top:1px solid #41494d;
+  border-top:1px solid var(--line);
   color:var(--muted);
   font-size:11px;
 }
@@ -1203,7 +1240,9 @@
   .mobile-details svg { fill:#242a2e }
   .rig-workspace { --stage-inset:12px }
   .scene-host::after {
-    background:linear-gradient(90deg,transparent 30%,#11141670 50%,#111416c9 100%);
+    background:
+      linear-gradient(0deg,#080a0ef5,transparent 20%,transparent 68%,#080a0ede),
+      linear-gradient(90deg,#0b0d1033,transparent 27%,#0b0d10d9 55%,#0b0d10ea);
   }
   .workspace-topline { grid-template-columns:minmax(0,1fr); gap:5px }
   .rig-switcher { grid-column:1; min-width:0 }
@@ -1219,7 +1258,7 @@
   .rig-tab { text-align:center }
   .rig-tab-info { text-align:center; align-items:center; gap:1px }
   .rig-tab-label { font-size:12px }
-  .instrument-readout { padding:0 0 0 9px }
+  .instrument-readout { padding:0 0 0 7px }
   .metric-kicker { font-size:11px }
   .scene-status { font-size:11px }
   .position-readout>div:last-child>span { font-size:11px }
@@ -1236,7 +1275,7 @@
   .position-card-header h2 { font-size:12px }
   .position-card-header h2 .position-index { width:19px; height:19px; font-size:10px }
   .position-card .amount-control>label,.position-card .cap-control>label { font-size:11px }
-  .position-card .cap-control select { background-color:#111618 }
+  .position-card .cap-control select { background-color:var(--bg) }
   .position-card .commit-button,.position-card .extract-button {
     font-size:12px;
     padding-inline:3px;
@@ -1249,7 +1288,7 @@
   :root { --stage-inset:10px }
   .console-header { gap:4px; padding-inline:8px }
   .brand { font-size:18px }
-  .mode-status { padding-inline:4px; font-size:10px }
+  .mode-status { font-size:10px }
   .header-balance strong { font-size:11px }
   .rig-workspace { --stage-inset:10px }
   .position-card { padding-inline:6px }
@@ -1339,7 +1378,7 @@
 }
 @media(max-width:360px) {
   .batch-figures>div { gap:1px 4px }
-  .batch-figures>div>.usd-value { margin-left:54px }
+  .batch-figures>div>.usd-value { margin-left:0 }
   .position-card .cap-control select { padding-right:9px }
 }
 
@@ -1459,7 +1498,7 @@
   --field-height:44px;
   display:grid;
   grid-template-rows:auto auto auto auto;
-  gap:0 1px;
+  gap:0 clamp(6px,1vw,14px);
 }
 .position-card {
   display:grid;
@@ -1552,11 +1591,30 @@
   align-self:start;
   align-items:center;
   padding:6px 11px;
-  border:1px solid #69747b59;
-  border-radius:5px;
-  background:#151a1edf;
+  border:1px solid #ffffff1f;
+  border-radius:9px;
+  background:#0b0e12cc;
 }
-#drill-panel[data-round-phase=active] .round-state { color:#f6cc94 }
+#drill-panel[data-round-phase=active] .round-state { color:#ffd193 }
+#drill-panel[data-round-phase=active] .round-indicator::before { background:var(--orange); box-shadow:0 0 9px #ff9c29a6 }
+#drill-panel[data-selected-phase=paid] .main-multiplier { color:var(--green) }
+#drill-panel[data-selected-phase=collapsed] .main-multiplier { color:var(--red) }
+.position-card .amount-field input { height:100%; min-height:0 }
+.position-card .amount-field:focus-within { box-shadow:0 0 0 3px #ff9c2914 }
+.position-card .extract-button { background:var(--cream); border-color:transparent }
+.position-card .extract-button:enabled:hover { background:#fff }
+.position-card .position-name { font-weight:570 }
+.position-card .position-state { overflow:visible }
+.position-card .position-card-value, .position-card .position-card-value strong { font-size:11px }
+@media(max-width:700px) {
+  .position-card .position-state { overflow-wrap:anywhere }
+  .position-card .position-card-value { font-size:10px }
+  .position-card .position-card-value strong { font-size:10px }
+  .position-card .position-card-value small { font-size:9px }
+  .position-card .position-card-value .usd-value { text-align:left }
+}
+
+.round-countdown:empty { display:none }
 .readout-receipt {
   display:flex;
   justify-content:space-between;
@@ -1615,7 +1673,7 @@
   }
 }
 
-.mode-status[data-connection=connected] { border-color:#52644c; color:#d4e3ca }
+
 .ledger-retry {
   pointer-events:auto;
   width:fit-content;
@@ -1678,16 +1736,16 @@
   align-items:center;
   gap:3px;
   padding:3px;
-  border:1px solid #3b4449;
-  border-radius:8px;
-  background:#1b2023;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--panel);
 }
 .console-mode-selector a {
   display:grid;
   place-items:center;
   min-height:36px;
   border:1px solid transparent;
-  border-radius:5px;
+  border-radius:8px;
   padding-inline:11px;
   color:#bac0c1;
   font:600 12px/1 var(--sans);
@@ -1697,9 +1755,10 @@
 .console-mode-selector a[aria-current=page],
 html[data-console-mode=mainnet] #mainnet-mode-link,
 html:not([data-console-mode=mainnet]) #practice-mode-link {
-  color:#f9c887;
-  border-color:#62503c;
-  background:#322a20;
+  color:var(--cream);
+  border-color:#ffffff0f;
+  background:#2b3139;
+  box-shadow:0 1px 4px #0003;
 }
 .console-header .mode-status { min-width:0 }
 
@@ -1712,38 +1771,37 @@ html:not([data-console-mode=mainnet]) #practice-mode-link {
   display:grid;
   min-width:0;
   gap:clamp(12px,2.5vh,23px);
-  padding:12px 0 14px clamp(12px,1.5vw,23px);
-  border-inline-start:1px solid #69777e;
+  padding:14px 0;
 }
 .mainnet-status-copy h2 {
   margin:0;
   color:var(--cream);
-  font:635 clamp(24px,3.1vw,48px)/1.06 var(--sans);
+  font:650 clamp(26px,3.2vw,48px)/1.06 var(--sans);
   letter-spacing:-.05em;
 }
 .mainnet-status-copy p {
-  max-width:42ch;
-  margin:8px 0 0;
-  color:#c3ccca;
-  font:450 13px/1.5 var(--sans);
+  max-width:48ch;
+  margin:12px 0 0;
+  color:var(--muted);
+  font:430 14px/1.55 var(--sans);
 }
 .mainnet-funding {
   display:grid;
   gap:7px;
   min-width:0;
-  padding-top:12px;
-  border-top:1px solid #576561;
+  padding-top:18px;
+  border-top:1px solid var(--line);
 }
 .mainnet-funding-label {
   display:flex;
   align-items:baseline;
   justify-content:space-between;
   gap:8px;
-  color:#d0d8d1;
-  font-size:12px;
+  color:var(--cream);
+  font-size:14px;
   font-weight:580;
 }
-#mainnet-funding-percent { color:#f4c48c; font:500 12px/1 var(--mono) }
+#mainnet-funding-percent { color:var(--orange); font:560 13px/1 var(--mono) }
 .mainnet-funding-total {
   display:flex;
   flex-wrap:wrap;
@@ -1770,7 +1828,7 @@ html:not([data-console-mode=mainnet]) #practice-mode-link {
   inset-block:0;
   inset-inline-start:0;
   width:3px;
-  background:#dba765;
+  background:var(--orange);
   pointer-events:none;
   content:"";
 }
@@ -1782,13 +1840,13 @@ html:not([data-console-mode=mainnet]) #practice-mode-link {
   overflow:hidden;
   border:0;
   border-radius:3px;
-  background:#293234;
-  color:#dba765;
-  accent-color:#dba765;
+  background:#2a3037;
+  color:var(--orange);
+  accent-color:var(--orange);
 }
-#mainnet-funding-progress::-webkit-progress-bar { background:#293234 }
-#mainnet-funding-progress::-webkit-progress-value { background:#dba765 }
-#mainnet-funding-progress::-moz-progress-bar { background:#dba765 }
+#mainnet-funding-progress::-webkit-progress-bar { background:#2a3037 }
+#mainnet-funding-progress::-webkit-progress-value { background:var(--orange) }
+#mainnet-funding-progress::-moz-progress-bar { background:var(--orange) }
 #mainnet-funding-progress:indeterminate {
   border:1px solid #55635d;
   background:repeating-linear-gradient(120deg,#34403b 0 6px,#2a3330 6px 12px);
@@ -1797,8 +1855,8 @@ html:not([data-console-mode=mainnet]) #practice-mode-link {
 #mainnet-funding-progress:indeterminate::-moz-progress-bar { background:transparent }
 .mainnet-funding-split {
   display:grid;
-  gap:6px;
-  margin:4px 0 0;
+  gap:10px;
+  margin:10px 0 0;
 }
 .mainnet-funding-split>div {
   display:grid;
@@ -1806,7 +1864,7 @@ html:not([data-console-mode=mainnet]) #practice-mode-link {
   align-items:baseline;
   gap:8px;
 }
-.mainnet-funding-split dt { color:#c3ccca; font:450 12px/1.35 var(--sans) }
+.mainnet-funding-split dt { color:var(--muted); font:450 13px/1.35 var(--sans) }
 .mainnet-funding-split dd {
   min-width:0;
   margin:0;
@@ -1816,19 +1874,36 @@ html:not([data-console-mode=mainnet]) #practice-mode-link {
 }
 #mainnet-unclaimed { color:#eed0a3 }
 #mainnet-verified { color:#cddeb9 }
-.mainnet-funding-meta { margin:0; color:#afbdb6; font:450 11px/1.45 var(--sans) }
+.mainnet-funding-meta { margin:0; color:var(--steel); font:450 12px/1.45 var(--sans) }
 .mainnet-funding-meta:nth-last-child(2) { margin-top:4px }
-.mainnet-status-actions { display:flex; flex-wrap:wrap; align-items:center; gap:0 17px }
+.mainnet-status-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px }
 .mainnet-status-actions a {
   display:inline-flex;
   align-items:center;
+  gap:5px;
   min-height:44px;
-  color:#f0c48d;
-  font:570 12px/1.25 var(--sans);
-  text-decoration:underline;
-  text-underline-offset:4px;
+  color:#ffbe77;
+  font:580 13px/1.25 var(--sans);
 }
-.mainnet-status-actions a:hover { color:#ffe0ac }
+.mainnet-status-actions a:hover { color:var(--cream) }
+.mainnet-status-actions a:first-child {
+  padding:0 12px;
+  border-radius:var(--radius);
+  background:#ffffff0d;
+  border:1px solid #ffffff1f;
+  color:var(--cream);
+}
+.mainnet-status-actions a:first-child:hover { background:#ffffff1a }
+.mainnet-status-actions svg, .stage-miners button svg, .dock-footnote button svg {
+  width:15px;
+  height:15px;
+  stroke:currentColor;
+  stroke-linejoin:round;
+  stroke-linecap:round;
+  stroke-width:1.5;
+  fill:none;
+}
+.dual-dock .dock-footnote>button { display:flex; align-items:center; gap:3px }
 .mainnet-rail-link {
   position:relative;
   display:flex;
@@ -1853,11 +1928,12 @@ html[data-console-mode=mainnet] :is(
 html[data-console-mode=mainnet] .mainnet-rail-link { display:flex !important }
 html[data-console-mode=mainnet] #mainnet-unavailable { display:grid !important }
 html[data-console-mode=mainnet] .rig-workspace {
-  grid-template-columns:minmax(0,1fr) minmax(266px,clamp(266px,32cqw,400px));
+  grid-template-columns:minmax(0,1fr) minmax(280px,clamp(280px,34cqw,440px));
+  overflow:auto;
   grid-template-rows:minmax(6px,1fr) auto minmax(6px,1fr);
 }
 html[data-console-mode=mainnet] .scene-host::after {
-  background:linear-gradient(90deg,transparent 35%,#11171958 54%,#111719e0 72%,#111719f0);
+  background:linear-gradient(90deg,#0b0d10a6,transparent 30%,#0b0d1044 48%,#0b0d10ee 67%,var(--bg));
 }
 html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mode-status {
   visibility:hidden;
@@ -1869,64 +1945,146 @@ html[data-console-mode=mainnet][data-mainnet-state=checking] .console-header .mo
   .mainnet-status-copy p { margin-top:5px }
   .mainnet-funding { padding-top:8px }
 }
-@media(max-width:1080px) {
-  .console-header { gap:12px; padding-inline:17px }
+
+/* Let the mode switch, balance and account actions size independently. */
+@media(max-width:1220px) {
+  .console-header { gap:12px; padding-inline:16px }
   .console-header .header-product { display:none }
 }
+@media(min-width:701px) and (max-width:980px) {
+  .console-header { gap:10px; padding-inline:12px }
+  .console-header .brand { font-size:22px }
+  .console-header .brand img { width:19px; height:24px }
+  .console-header .mode-status { font-size:11px; white-space:normal; max-width:9ch }
+  .mainnet-status-actions { gap:6px 9px }
+  .mainnet-status-actions a { font-size:12px }
+  .console-header .overview-link { width:44px; justify-content:center; padding:0; border:0 }
+  .console-header .overview-link span { display:none }
+  .console-header .overview-link svg { width:19px; height:19px }
+  .console-mode-selector a { padding-inline:9px }
+  .console-header .header-balance strong { display:grid; grid-template-columns:auto auto; justify-items:end; align-items:baseline; font-size:12px }
+  .console-header .header-balance .usd-value { grid-column:1/-1; margin-left:0 }
+  .console-header #wallet-toolbar-label { display:none }
+  .console-header .funding-actions { gap:4px }
+  .console-header .wallet-open { padding-inline:9px }
+  .position-card .position-form { column-gap:6px }
+  .position-card .commit-button { padding-inline:2px; font-size:12px }
+}
 @media(max-width:700px) {
-  .console-page .console-header,
-  .console-page .console-header:has(.funding-actions:not([hidden])) {
+  .console-page { grid-template-rows:auto minmax(225px,1fr) auto }
+  .console-page .console-header {
     display:grid;
-    grid-template-columns:auto minmax(0,1fr) auto;
-    grid-template-rows:auto auto;
+    grid-template-columns:minmax(0,1fr) auto 44px;
+    grid-template-rows:52px 44px;
     align-items:center;
-    gap:4px 8px;
+    gap:4px 6px;
     min-height:0;
-    padding:7px 12px;
+    padding:6px 12px;
   }
-  .console-page .console-header .brand { grid-area:1 / 1; justify-self:start }
+  .console-page .console-header .brand { grid-area:1 / 1; justify-self:start; align-self:start; gap:6px; margin-top:4px }
   .console-page .console-header .mode-status {
-    grid-area:1 / 2;
+    grid-area:1 / 1;
     justify-self:start;
-    max-width:100%;
-    margin-left:0;
-    overflow:hidden;
-    text-overflow:ellipsis;
-    white-space:nowrap;
+    align-self:end;
+    max-width:none;
+    margin:0 0 5px 2px;
+    gap:5px;
+    padding:0;
+    font-size:10px;
   }
-  .console-page .console-header .console-mode-selector { grid-area:2 / 1; justify-self:start }
+  .console-page .console-header .mode-status::before { width:5px; height:5px }
+  .console-page .console-header .console-mode-selector { grid-area:1 / 2 / 2 / -1; justify-self:end }
   .console-mode-selector a { min-height:44px; padding-inline:10px }
-  .console-page .console-header .funding-actions { grid-area:1 / 3; justify-self:end }
-  .console-page .console-header .header-balance,
-  .console-page .console-header:has(.funding-actions:not([hidden])) .header-balance {
-    grid-area:2 / 2;
-    justify-self:end;
-    min-width:0;
+  .console-page .console-header .funding-actions { grid-area:2 / 2; justify-self:end }
+  .console-page .console-header .header-balance {
+    grid-area:2 / 1;
+    justify-self:start;
+    align-items:start;
     margin:0;
   }
-  .console-page .console-header .mobile-details { grid-area:2 / 3; justify-self:end }
-  html[data-console-mode=mainnet] .console-page { grid-template-rows:auto minmax(660px,1fr) }
+  .console-page .header-balance>span { display:block; font-size:10px }
+  .console-page .console-header .header-balance strong { justify-items:start }
+  .console-page .console-header .header-balance small { margin-left:4px }
+  .console-page .console-header .mobile-details { grid-area:2 / 3; justify-self:end; border-radius:10px; background:var(--panel) }
+  .console-page .console-header .mobile-details svg { fill:var(--panel) }
+  .console-page .console-header .header-balance .usd-value { font-size:10px; margin:0 }
+  html[data-console-mode=mainnet] .console-page .console-header {
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:52px;
+    padding-block:6px;
+  }
+  html[data-console-mode=mainnet] .console-page .console-header .console-mode-selector { grid-area:1 / 2 }
+  html[data-console-mode=mainnet] .console-page { grid-template-rows:auto minmax(680px,1fr) }
   html[data-console-mode=mainnet] .rig-workspace {
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:minmax(230px,1fr) auto;
-    padding:0 0 12px;
+    grid-template-rows:minmax(220px,1fr) auto;
+    padding:0;
+    background:var(--bg);
+    overflow:hidden;
+  }
+  /* Frame the bit, 36% across the wide scene, above the funding readout. */
+  html[data-console-mode=mainnet] .scene-host {
+    grid-area:1 / 1;
+    position:relative;
+    width:145%;
+    min-width:700px;
+    height:100%;
+    justify-self:start;
+    left:50%;
+    transform:translateX(-36%);
   }
   html[data-console-mode=mainnet] .scene-host::after {
-    background:linear-gradient(180deg,transparent 12%,#10161440 32%,#111719ed 54%,#111719 68%);
+    background:linear-gradient(180deg,transparent 65%,var(--bg));
   }
   .mainnet-unavailable {
     grid-area:2 / 1;
-    margin-inline:13px;
-    padding:13px 0 0;
-    border:0;
-    border-top:1px solid #69777e;
+    margin-inline:clamp(16px,5vw,26px);
+    padding:8px 0 max(18px,env(safe-area-inset-bottom));
+    gap:18px;
   }
-  .mainnet-status-copy h2 { font-size:clamp(24px,7vw,34px) }
-  .mainnet-status-copy p { font-size:13px }
-  .mainnet-status-actions { justify-content:space-between; gap:0 10px }
-
+  .mainnet-status-copy h2 { font-size:clamp(26px,8vw,36px) }
+  .mainnet-status-copy p { font-size:13px; margin-top:9px }
+  .mainnet-status-actions { gap:6px 12px }
+  .mainnet-funding { padding-top:14px }
+  .mainnet-funding-split dt { font-size:12px }
+  .mainnet-funding-split { gap:7px }
+  .position-card .cap-control select { padding-left:7px }
+  .position-card .position-form { grid-template-columns:minmax(0,1fr) minmax(72px,1.05fr) }
+  .position-card .position-card-header { align-items:center }
+  .position-card .amount-field { padding-left:7px }
+  .position-card .amount-field input { letter-spacing:-.065em }
+  .position-card .amount-field button { width:44px }
+  .position-card-header { column-gap:4px }
+  .position-card .position-state { font-size:10px }
+  .dual-dock .dock-footnote>button { gap:0 }
 }
-@media(max-width:370px) {
-  .console-page .console-header .mode-status { padding-inline:4px }
-  .console-page .console-header:has(.funding-actions:not([hidden])) .mode-status { display:none }
+@media(max-width:360px) {
+  .console-page .console-header { padding-inline:9px; gap:4px }
+  .console-mode-selector a { padding-inline:8px; font-size:11px }
+  .position-card { border-radius:10px }
+  .position-card .position-form { grid-template-columns:minmax(60px,1fr) minmax(58px,1.08fr) }
+  .position-card .cap-control select { background-position:right 5px center; background-size:8px 6px; padding-inline:4px 14px; font-size:14px }
+  .position-card .amount-field button { width:40px; padding-inline:3px }
+  .position-card .amount-field { padding-left:4px }
+  .position-card .amount-control>label { font-size:10px }
+  .mainnet-status-actions a { font-size:12px }
+  .scene-footline .scene-bitcoin-network { padding-left:4px; max-width:none }
+  .scene-footline .scene-bitcoin-network::after { display:none }
+  .batch-figures strong { font-size:10px }
+  .batch-figures>div { gap:1px 3px }
+  .batch-figures>div>span:first-child { flex-basis:55px; white-space:nowrap }
+  .round-indicator { justify-content:flex-start }
+  .position-card .position-state { font-size:9px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .console-mode-selector a, .position-card, .position-card .amount-field, .position-card .cap-control select, .batch-controls>button, .tool-rail svg, .mainnet-status-actions a {
+    transition:background-color .18s, color .18s, border-color .18s, transform .18s;
+  }
+  .mainnet-unavailable, .instrument-readout { animation:console-reveal .28s cubic-bezier(.2,.75,.3,1) }
+  .position-card :is(.extract-button,.commit-button):enabled:active, .batch-controls>button:enabled:active { transform:translateY(1px) }
+  #mainnet-funding-progress::-webkit-progress-value { transition:width .5s ease-out }
+}
+@keyframes console-reveal {
+  from { opacity:0; transform:translateY(5px) }
+  to { opacity:1; transform:translateY(0) }
 }

@@ -3,70 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111416">
+  <meta name="theme-color" content="#0b0d10">
   <meta name="description" content="SatMiner is a virtual mining and extraction protocol on Solana. Explore two positions in one round with a practice WBTC balance.">
-  <title>SatMiner: Virtual mining on Solana</title>
+  <title>SatMiner: Chase sats on Solana</title>
   <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/home.css">
+  <script type="module" src="/js/home.mjs"></script>
   <script type="module" src="/js/site.mjs"></script>
   <script type="module" src="/js/bitcoin-field.mjs"></script>
   <script type="module" src="/js/bitcoin-transactions.mjs"></script>
 </head>
-<body>
+<body class="home">
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="container header-inner">
       <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="24" height="30">SatMiner<span>.</span></a>
       <nav id="site-navigation" aria-label="Main navigation">
-        <a href="#protocol">Mechanics</a><a href="#bitcoin-field">Bitcoin blocks</a><a href="/verify">Verify</a><a href="https://github.com/SatMiner/satminer">GitHub</a>
+        <a href="#protocol">How it works</a><a href="#bitcoin-field">Bitcoin network</a><a href="/verify">Verify</a><a href="https://github.com/SatMiner/satminer"><img src="/assets/github.svg" width="18" height="18" alt="">GitHub</a>
       </nav>
       <div class="header-actions">
-        <a class="button button-outline" href="/mine">Open console <span aria-hidden="true">↗</span></a>
+        <a class="button button-outline" href="/mine">Open console <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
         <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="site-navigation"><span></span><span></span></button>
       </div>
     </div>
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-art">
+        <div class="hero-scene" aria-hidden="true">
+          <img class="hero-poster" src="/assets/brand/satminer-rig-poster.png" alt="" fetchpriority="high" width="1080" height="900">
+          <canvas id="rig" hidden></canvas>
+        </div>
+        <div class="scene-tools" hidden>
+          <button type="button" id="rig-view" aria-label="Wireframe view" title="Wireframe view" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M3 17l9-5 9 5M12 2v10"/></svg></button>
+          <button type="button" id="rig-motion" aria-label="Pause animation" title="Pause animation">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 13 8-13 8Z"/></svg>
+          </button>
+        </div>
+      </div>
       <div class="container hero-layout">
         <div class="hero-copy">
-          <p class="hero-category">Virtual mining on Solana</p>
-          <h1 id="hero-title">Choose when<br>to extract.</h1>
-          <p class="hero-intro">Commit WBTC to one or two positions. The multiplier rises as the drill descends. Extract before a collapse to keep your return.</p>
+          <p class="availability"><span></span>Practice is open</p>
+          <h1 id="hero-title">Chase sats<br>on Solana.</h1>
+          <p class="hero-intro">Each layer raises your multiplier. Extract before the shaft collapses or lose your stake.</p>
           <div class="hero-actions">
-            <a class="button button-primary" href="/mine">Open console <span aria-hidden="true">↗</span></a>
-            <a class="plain-link" href="#protocol">How it works</a>
+            <a class="button button-primary" href="/mine">Start mining <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+            <a class="plain-link" href="#protocol">How it works <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
           </div>
-          <div class="mode-note">
-            <a href="/mine?mode=mainnet">Mainnet status</a>
-            <p>Live mining opens after creator fees from initial token trading fund the 0.01 WBTC reserve. Practice is open now.</p>
-          </div>
+          <p class="hero-note">Simulated WBTC. No wallet required.</p>
         </div>
-        <img class="hero-rig" src="/assets/brand/satminer-rig-poster.png" alt="" fetchpriority="high" width="1080" height="900">
       </div>
     </section>
-
+    <div class="network-strip">
+      <div class="container readings">
+        <a href="#bitcoin-field" class="reading">
+          <span class="reading-icon"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></svg></span>
+          <span>Bitcoin block<strong id="tip-height">View blocks</strong></span>
+        </a>
+        <a href="#bitcoin-field" class="reading">
+          <span class="reading-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg></span>
+          <span>Block transactions<strong id="tip-txs">View activity</strong></span>
+        </a>
+        <a href="#asset" class="reading">
+          <img src="/assets/tokens/portal-wbtc.webp" width="25" height="25" alt="">
+          <span>WBTC on Solana<strong id="market">Asset details</strong></span>
+        </a>
+        <a class="reading launch" href="/mine?mode=mainnet">
+          <span class="reading-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.5 5v6c0 5.4 4 9.1 8.5 11 4.5-1.9 8.5-5.6 8.5-11V5L12 2Z"/><path d="m8.5 11.5 2.5 2.6 4.7-5"/></svg></span>
+          <span>Creator fees for mainnet<strong id="funding">View progress</strong></span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+        </a>
+      </div>
+    </div>
     <section id="protocol" class="container mechanics" aria-labelledby="positions-title">
       <div class="mechanics-copy" id="positions">
         <h2 id="positions-title">Two positions.<br>One collapse.</h2>
-        <p>Choose a stake and an auto-extract cap for each position. Extract A and let B keep drilling. When the shaft collapses, any open position loses its stake.</p>
+        <p>Commit to A, B, or both. You can extract each position separately or set a cap to exit automatically. A collapse wipes out every open position.</p>
+        <p>Drag A and B to compare exits. Each starts with 10,000 sats in this example. Both face a collapse at layer 27.</p>
       </div>
-      <table class="round-example">
-        <caption>One round with 10,000 sats per position</caption>
-        <thead><tr><th scope="col">Position</th><th scope="col">Exit</th><th scope="col">Returned</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">A</th><td>Extracted at layer 12</td><td>16,169 sats</td></tr>
-          <tr><th scope="row">B</th><td>Collapsed at layer 27</td><td>0 sats</td></tr>
-        </tbody>
-        <tfoot><tr><th scope="row" colspan="2">Net result</th><td>−3,831 sats</td></tr></tfoot>
-      </table>
+      <div class="exit-lab">
+        <div class="lab-result"><span>Net result</span><output id="round-delta" for="exit-a exit-b">−3,831 sats</output></div>
+        <div class="plot" aria-hidden="true">
+          <svg viewBox="0 0 540 138" preserveAspectRatio="none">
+            <defs><linearGradient id="slope" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffa12c" stop-opacity=".28"/><stop offset="1" stop-color="#ffa12c" stop-opacity="0"/></linearGradient></defs>
+            <path d="M0 16H540 M0 69H540 M0 122H540" stroke="#ffffff1a" stroke-dasharray="3 5"/>
+            <path id="curve-fill" fill="url(#slope)"/>
+            <path id="curve" stroke="#ffa02b" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none"/>
+          </svg>
+          <span class="pin" id="pin-a">A</span><span class="pin" id="pin-b">B</span>
+        </div>
+        <div class="plot-axis"><span>Layer 0</span><span>Collapse at 27</span></div>
+        <div class="exit-controls">
+          <label><span class="exit-name">A</span><span id="a-layer">Layer 12</span><input id="exit-a" aria-label="Position A exit layer" type="range" min="0" max="27" value="12"><span id="a-value">16,169 sats</span></label>
+          <label><span class="exit-name">B</span><span id="b-layer">Collapse</span><input id="exit-b" aria-label="Position B exit layer" type="range" min="0" max="27" value="27"><span id="b-value">0 sats</span></label>
+        </div>
+      </div>
     </section>
 
     <section class="bitcoin-field" id="bitcoin-field" aria-labelledby="bitcoin-field-title" data-state="loading">
       <div class="container">
         <header class="bitcoin-field-header">
-          <h2 id="bitcoin-field-title">Inside a Bitcoin block</h2>
-          <p>Pick a Bitcoin block to see its 256-bit hash. Lit cells represent ones. The strip shows the same bits in order, including the leading zeros.</p>
+          <h2 id="bitcoin-field-title">Bitcoin network</h2>
+          <p>Pick a block to see its 256-bit hash. Bright cells mark the ones. The live feed shows unconfirmed Bitcoin transactions.</p>
         </header>
         <div class="bitcoin-field-panel">
           <div class="bitcoin-field-instrument">
@@ -119,10 +160,11 @@
       </div>
     </section>
 
-    <section id="compare" class="compare-section" aria-labelledby="compare-title">
+    <details id="compare" class="compare-section">
+      <summary class="container">Compare SatMiner and ORE</summary>
       <div class="container">
         <div class="section-heading">
-          <h2 id="compare-title">SatMiner and ORE</h2>
+
           <p>Both use virtual mining. ORE allocates positions on a grid. SatMiner’s proposed WBTC model gives each position a choice of when to extract.</p>
         </div>
         <div class="table-wrap">
@@ -140,22 +182,22 @@
         </div>
         <p class="source-note"><a href="https://ore.com/learn/how-mining-works" target="_blank" rel="noopener noreferrer">ORE mining documentation</a> · Reviewed 7 December 2026</p>
       </div>
-    </section>
+    </details>
 
     <section id="verification" class="home-verification" aria-labelledby="verification-title">
       <div class="container home-verification-inner">
-        <h2 id="verification-title">Check the round math.</h2>
+        <h2 id="verification-title">Verify your round.</h2>
         <div>
-          <p>Every practice receipt records the inputs for checking its result and WBTC return. Run the calculation in your browser or inspect the code.</p>
-          <div class="home-verification-links"><a class="button button-primary" href="/verify">Verify a receipt</a><a class="plain-link" href="https://github.com/SatMiner/satminer">Read the source on GitHub</a></div>
+          <p>Your practice receipt includes the inputs for each result. Recalculate the outcome and WBTC return in your browser.</p>
+          <div class="home-verification-links"><a class="button button-primary" href="/verify">Verify a receipt</a><a class="plain-link" href="https://github.com/SatMiner/satminer"><img src="/assets/github.svg" width="18" height="18" alt=""> View source</a></div>
         </div>
       </div>
     </section>
 
     <section id="questions" class="container questions-section" aria-labelledby="questions-title">
-      <h2 id="questions-title">Before you<br>commit</h2>
+      <h2 id="questions-title">Common questions</h2>
       <div class="questions">
-        <details id="release"><summary>When does live mining open?</summary><div><p>Creator fees from SatMiner’s initial token trading will fund the payout reserve. Live mining opens once 0.01 Portal WBTC is credited to the reserve and we verify real deposits, settlement, and withdrawals. Until then, you can use the practice console.</p><a href="https://explorer.solana.com/address/D3gbRA7o1r6z6HxzCwd6JEJGu3naXNAqCNA5kbjnL7Ai" target="_blank" rel="noopener noreferrer">View the SatMiner vault on Solana</a></div></details>
+        <details id="release"><summary>When does live mining open?</summary><div><p>Creator fees from SatMiner’s initial token trading will fund the payout reserve. Mainnet deposits stay closed until 0.01 Portal WBTC is credited to the reserve and we verify real deposits, settlement, and withdrawals. Until then, you can use the practice console.</p><a href="https://explorer.solana.com/address/D3gbRA7o1r6z6HxzCwd6JEJGu3naXNAqCNA5kbjnL7Ai" target="_blank" rel="noopener noreferrer">View the SatMiner vault on Solana</a></div></details>
         <details><summary>What happens at my auto-extract cap?</summary><div><p>If the round survives through your cap, that position extracts automatically. The console shows the exact multiplier it will use before you commit.</p></div></details>
         <details><summary>What can I lose?</summary><div><p>A collapse can lose the full amount in each open position. Positions that have already extracted keep their result. The proposed model targets a 3.70% house edge before rounding. Practice uses simulated funds.</p></div></details>
         <details><summary>Does SatMiner mine Bitcoin?</summary><div><p>SatMiner’s drill represents the rising extraction multiplier. Any live payout would come from the WBTC treasury. Rounds create no new BTC.</p></div></details>
@@ -167,8 +209,8 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <a class="wordmark" href="/" aria-label="SatMiner home"><img src="/assets/mark.svg" alt="" width="20" height="25">SatMiner<span>.</span></a>
-      <nav aria-label="Footer navigation"><a href="/verify">Verify</a><a href="https://github.com/SatMiner/satminer">GitHub</a><a href="#compare">Compare ORE</a><a href="#questions">FAQ</a><a href="/brand">Brand kit</a></nav>
-      <a class="button button-outline" href="/mine">Open console <span aria-hidden="true">↗</span></a>
+      <nav aria-label="Footer navigation"><a href="/verify">Verify</a><a href="https://github.com/SatMiner/satminer"><img src="/assets/github.svg" width="18" height="18" alt="">GitHub</a><a href="#compare">Compare ORE</a><a href="#questions">FAQ</a><a href="/brand">Brand kit</a></nav>
+      <a class="button button-outline" href="/mine">Open console <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </div>
   </footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

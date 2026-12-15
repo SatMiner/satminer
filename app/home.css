@@ -1,0 +1,178 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.hero-layout {
+  display: flex;
+  align-items: center;
+  min-height: clamp(570px, 73svh, 800px);
+  padding-block: 76px;
+  pointer-events: none;
+}
+.hero-copy { position: relative; max-width: 56%; pointer-events: auto; }
+.availability {
+  margin: 0 0 28px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #d1d6d9;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+}
+.availability span { width: 7px; height: 7px; border-radius: 50%; background: #88e6b2; box-shadow: 0 0 0 5px #88e6b214; margin-left: 5px; }
+.hero h1 { font-weight: 625; font-size: clamp(72px, 7.5vw, 116px); letter-spacing: -.059em; line-height: .96; margin-left: -.05em; }
+.hero-intro { color: #bbc0c6; font-size: clamp(17px, 1.33vw, 21px); line-height: 1.52; letter-spacing: -.02em; max-width: min(415px, 38vw); text-wrap: pretty; margin: 26px 0 32px; }
+.hero-actions { display: flex; align-items: center; gap: 30px; }
+.hero-actions .button { font-size: 16px; min-height: 56px; gap: 28px; }
+.hero-actions .plain-link { min-height: 44px; font-size: 15px; gap: 9px; }
+.hero-actions .plain-link svg { transition: transform .2s ease; }
+.hero-actions .plain-link:hover svg { transform: translateY(3px); }
+.hero-note { color: #9a9fa8; margin: 17px 0 0; font-size: 13px; }
+.hero-art { position: absolute; inset: 0 0 0 max(29%, calc(50% - 333px)); }
+.hero-scene {
+  position: absolute; inset: 0 max(-12%, calc(50vw - 986px)) 0 0; overflow: hidden;
+  mask-image: linear-gradient(to right, transparent 1%, #0001 15%, #000b 34%, #000 46%, #000 85%, #000b 100%);
+}
+.hero-scene::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(0deg, #090b0f90, transparent 21%, transparent 87%, #0b0d1026), radial-gradient(ellipse at 53% 73%, transparent 15%, #07090d4a 76%);
+}
+.hero-poster, #rig { width: 100%; height: 100%; position: absolute; inset: 0; }
+.hero-poster { object-fit: cover; object-position: center 56%; }
+@media (min-width: 1972px) { .hero-scene { mask-image: linear-gradient(to right, transparent, #000 44% 73%, transparent); } }
+.hero-scene[data-renderer="webgl"] .hero-poster { visibility: hidden; }
+.scene-tools { position: absolute; bottom: 25px; right: max(6vw, calc(50vw - 624px)); display: flex; gap: 8px; }
+.scene-tools button[hidden], .scene-tools[hidden] { display: none; }
+.scene-tools button {
+  display: grid; place-items: center; width: 42px; height: 42px; color: #fff;
+  border: 1px solid #ffffff29; border-radius: 50%; background: #121417a8;
+  backdrop-filter: blur(12px); transition: color .2s, background .2s;
+}
+.scene-tools button:hover { background: #313337; }
+.scene-tools button[aria-pressed="true"] { color: var(--accent); background: #252019; }
+#rig-motion:not(.stopped) svg:last-child, #rig-motion.stopped svg:first-child { display: none; }
+.network-strip { background: #111418; border-block: 1px solid #ffffff12; }
+.readings { display: grid; grid-template-columns: 1fr 1fr 1fr 1.1fr; padding-block: 27px; }
+.reading { display: flex; align-items: center; gap: 16px; text-decoration: none; font-size: 13px; color: var(--muted); }
+.reading + .reading { padding-left: min(3.2vw, 50px); border-left: 1px solid var(--line); }
+.reading-icon { display: flex; align-items: center; color: #a4abb6; transition: color .2s; }
+.reading:first-child .reading-icon, .reading:hover .reading-icon { color: var(--accent); }
+.reading strong { display: block; color: var(--text); font: 520 clamp(16px,1.35vw,20px)/1.4 var(--mono); letter-spacing: -.04em; margin-top: 2px; }
+.reading.launch > svg { margin-left: auto; flex-shrink: 0; }
+#funding { overflow-wrap: anywhere; }
+#funding.long { font-size: clamp(13px, 1vw, 16px); }
+.reading:hover strong { color: #ffc378; }
+.mechanics { display: grid; grid-template-columns: .84fr 1.16fr; gap: 8%; align-items: center; padding-block: clamp(74px, 9vw, 145px); }
+.mechanics h2, .questions-section h2, .bitcoin-field h2, .home-verification h2 { font-size: clamp(40px, 4.4vw, 66px); letter-spacing: -.049em; line-height: 1.04; }
+.mechanics-copy p, .bitcoin-field-header p, .home-verification p { max-width: 42ch; color: var(--muted); font-size: 17px; line-height: 1.58; letter-spacing: -.012em; }
+.mechanics-copy p { margin: 23px 0 0; }
+.exit-lab { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: clamp(20px, 2.5vw, 36px); }
+.lab-result, .plot-axis, .compare-section > summary { display: flex; align-items: center; justify-content: space-between; }
+.lab-result { font-size: 16px; font-weight: 550; }
+.lab-result output { font: 520 clamp(20px,2vw,29px)/1.2 var(--mono); letter-spacing: -.05em; color: #ffac96; }
+.lab-result output[data-net="gain"] { color: #91e3b4; }
+.lab-result output[data-net="flat"] { color: var(--text); }
+.plot { position: relative; height: 144px; margin: 30px 12px 0; border-right: 1px dashed #ff9f8c99; }
+.plot svg { width: 100%; height: 100%; }
+.pin, .exit-name { width: 25px; height: 25px; display: grid; place-items: center; color: #13100e; font: 600 13px/1 var(--mono); border-radius: 7px; background: var(--accent); }
+.pin { cursor: grab; touch-action: none; user-select: none; position: absolute; transform: translate(-50%,-50%); box-shadow: 0 0 0 4px #101217, 0 0 24px #ff9c2955; }
+.pin::before { content: ""; position: absolute; inset: -9px; }
+.pin:active { cursor: grabbing; }
+#pin-b, .exit-controls label:last-child .exit-name { background: #ccdfef; }
+#pin-b.close { transform: translate(-50%, -180%); }
+.plot-axis { font: 12px/1.45 var(--mono); color: var(--muted); margin-block: 9px 19px; }
+.plot-axis :last-child { color: #ffaf9c; }
+.exit-controls label { font-size: 14px; border-top: 1px solid var(--line); display: grid; align-items: center; grid-template-columns: 25px 72px minmax(0,1fr) 105px; gap: 13px; min-height: 59px; }
+.exit-controls label:last-child { margin-bottom: -12px; }
+.exit-controls label span:last-child { text-align: right; font: 500 13px var(--mono); }
+.exit-controls input { margin: 0; width: 100%; min-width: 0; height: 42px; cursor: ew-resize; --track-color: var(--accent); appearance: none; background: transparent; }
+.exit-controls label:last-child input { --track-color: #ccdfef; }
+.exit-controls input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--track-color) var(--fill), #343940 var(--fill)); }
+.exit-controls input::-moz-range-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--track-color) var(--fill), #343940 var(--fill)); }
+.exit-controls input::-webkit-slider-thumb { appearance: none; margin-top: -6px; width: 16px; height: 16px; background: var(--track-color); border-radius: 50%; box-shadow: 0 0 0 3px #14171b; }
+.exit-controls input::-moz-range-thumb { width: 16px; height: 16px; background: var(--track-color); border: 0; border-radius: 50%; }
+.exit-controls input:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px #ffffff1a; }
+.bitcoin-field-header { margin-bottom: 38px; }
+.bitcoin-field-header h2 { max-width: 100%; }
+.bitcoin-field-panel { overflow: hidden; }
+.bitcoin-field-toolbar, .bitcoin-transaction-header { min-height: 44px; margin: 0 0 16px; }
+.bitcoin-field-blocks button { border-radius: 7px; }
+.bitcoin-transaction-list a { padding-inline: 7px; }
+.bitcoin-field-archive h3, .bitcoin-field-status { color: var(--text); font-size: 17px; font-weight: 560; }
+.bitcoin-field[data-state='unavailable'] .bitcoin-field-surface { display: none; }
+.bitcoin-field[data-state='unavailable'] .bitcoin-field-panel { grid-template-columns: 1fr; }
+.bitcoin-field[data-state='unavailable'] .bitcoin-field-archive { border-left: none; padding-top: 0; }
+.bitcoin-field[data-state='unavailable'] #bitcoin-field-archive-title { display: none; }
+.compare-section > summary { min-height: 86px; cursor: pointer; list-style: none; font-size: 21px; letter-spacing: -.025em; font-weight: 550; }
+.compare-section > summary::-webkit-details-marker { display: none; }
+.compare-section > summary::after { content: '+'; }
+.compare-section[open] > summary::after { content: '−'; }
+.compare-section[open] { padding-bottom: 32px; }
+.home-verification-inner { padding-block: clamp(64px,8vw,112px); }
+.home-verification-links .plain-link { text-decoration: none; }
+.questions-section h2 { font-size: clamp(35px,3.3vw,51px); }
+.questions summary { font-size: 17px; min-height: 68px; font-weight: 510; letter-spacing: -.02em; }
+.questions details > div { font-size: 16px; }
+.questions summary:hover, .compare-section > summary:hover { color: #ffbb68; }
+@media (max-width: 1050px) {
+  .hero-layout { min-height: 560px; }
+  .hero-art { left: 29%; right: -13%; }
+  .hero-scene { right: 0; }
+  .scene-tools { right: 17vw; }
+  .reading + .reading { padding-left: 20px; }
+  .reading { gap: 12px; }
+  .mechanics { gap: 5%; grid-template-columns: .9fr 1.1fr; }
+  .exit-controls label { gap: 8px; grid-template-columns: 25px 65px minmax(0,1fr) 96px; }
+}
+@media (max-width: 840px) {
+  .hero-layout { min-height: 490px; padding-block: 50px; }
+  .hero h1 { font-size: 8.1vw; }
+  .hero-intro { font-size: 16px; max-width: 325px; }
+  .hero-art { left: 26%; right: -20%; }
+  .scene-tools { right: calc(20vw + 18px); }
+  .hero-actions { gap: 18px; }
+  .hero-actions .button { font-size: 15px; gap: 15px; min-height: 50px; }
+  .readings { grid-template-columns: 1fr 1fr; row-gap: 24px; }
+  .reading:nth-child(3) { padding-left: 0; border: 0; }
+  .mechanics { grid-template-columns: 1fr; gap: 30px; }
+  .mechanics-copy p { max-width: 62ch; }
+  .bitcoin-field-header p { max-width: 54ch; }
+}
+@media (max-width: 660px) {
+  .hero { display: flex; flex-direction: column-reverse; }
+  .hero-layout { min-height: 0; padding: 40px 0 0; z-index: 1; }
+  .hero-copy { max-width: 100%; }
+  .hero h1 { font-size: clamp(53px, 14.4vw, 80px); }
+  .hero-intro { max-width: 380px; margin-block: 17px 22px; }
+  .hero-note { margin-top: 13px; font-size: 12px; }
+  .availability { margin-bottom: 18px; font-size: 13px; }
+  .hero-art { position: relative; inset: auto; margin-top: -4px; height: clamp(335px, 92vw, 465px); }
+  .hero-scene { inset: 0; mask-image: linear-gradient(transparent, #000 23%); }
+  .scene-tools { right: 18px; bottom: 15px; }
+  .scene-tools button { width: 40px; height: 40px; }
+  .readings { padding-block: 21px; row-gap: 20px; }
+  .reading { font-size: 12px; gap: 9px; }
+  .reading + .reading { padding-left: 14px; }
+  .reading:nth-child(3) { padding-left: 0; }
+  .reading strong { font-size: 15px; }
+  .reading.launch > svg { display: none; }
+  .reading-icon svg, .reading img { width: 19px; height: 19px; }
+  .mechanics, .bitcoin-field, .questions-section, .home-verification-inner { padding-block: 56px; }
+  .mechanics-copy p, .bitcoin-field-header p, .home-verification p { font-size: 16px; }
+  .mechanics-copy p { margin-top: 16px; }
+  .exit-lab { padding: 18px 15px; }
+  .plot { height: 117px; }
+  .exit-controls label { grid-template-columns: 25px 1fr auto; padding-top: 12px; gap: 0 11px; }
+  .exit-controls label input { grid-row: 2; grid-column: 1/-1; }
+  .bitcoin-field-header { margin-bottom: 23px; }
+  .bitcoin-field-panel { border-radius: 16px; }
+  .bitcoin-field-archive h3, .bitcoin-field-status, .questions summary { font-size: 16px; }
+}
+@media (max-width: 380px) {
+  .hero-actions { gap: 14px; }
+  .hero-actions .button { padding-inline: 15px; font-size: 14px; gap: 12px; }
+  .hero-actions .plain-link { font-size: 14px; }
+  .reading-icon, .reading img { display: none; }
+  .reading { font-size: 11px; }
+}
