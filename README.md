@@ -7,6 +7,14 @@
 - [Download the brand kit](https://satminer.io/brand)
 - [Follow @satminer on X](https://x.com/satminer)
 
+## Treasury funding wallet
+
+SatMiner will use creator fees from SAT trading to fund the mainnet payout reserve. The wallet below will receive those fees and transfer the initial **0.01 Portal WBTC** to the SatMiner vault.
+
+[`FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff`](https://explorer.solana.com/address/FjEWMdFhFyw8PY8RCY56hfPoUj2CBrxgwL4onZy3P6Ff)
+
+Do not send deposits to this wallet.
+
 ## Run locally
 
 Requires Node.js 20 or newer.
